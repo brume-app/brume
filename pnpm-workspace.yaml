@@ -3,7 +3,9 @@ packages:
   - 'packages/*'
 
 overrides:
-  effect: 3.22.1
+  # Temporary: @prisma/config pins a vulnerable effect (GHSA-7589-6fvf-x4pw).
+  # Remove once prisma ships a patched effect, see #137.
+  'effect@<3.22.1': ^3.22.1
 
 allowBuilds:
   '@prisma/engines': false
