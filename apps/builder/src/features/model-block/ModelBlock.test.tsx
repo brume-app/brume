@@ -8,7 +8,8 @@ function renderModelBlock(fields: ModelField[] = []) {
     id: 'model-1',
     type: 'model',
     data: {
-      label: 'New model',
+      id: 'model-1',
+      name: 'NewModel',
       fields,
     },
     width: 180,
@@ -22,6 +23,10 @@ function renderModelBlock(fields: ModelField[] = []) {
     isConnectable: true,
     positionAbsoluteX: 0,
     positionAbsoluteY: 0,
+    sourcePosition: undefined,
+    targetPosition: undefined,
+    dragHandle: undefined,
+    parentId: undefined,
   };
 
   return render(
@@ -35,7 +40,7 @@ describe('ModelBlock', () => {
   it('renders an empty state when the model has no fields', () => {
     renderModelBlock([]);
 
-    expect(screen.getByText('New model')).toBeInTheDocument();
+    expect(screen.getByLabelText('Model name')).toHaveValue('NewModel');
     expect(screen.getByText('No fields yet')).toBeInTheDocument();
   });
 
@@ -61,6 +66,23 @@ describe('ModelBlock', () => {
 
     expect(screen.getByDisplayValue('id')).toBeInTheDocument();
     expect(screen.getByDisplayValue('name')).toBeInTheDocument();
+  });
+
+  it('renders shared enum values for editing', () => {
+    renderModelBlock([
+      {
+        id: 'field-1',
+        name: 'role',
+        type: 'enum',
+        enumValues: ['AUTHOR', 'READER'],
+        defaultValue: 'READER',
+        required: true,
+        unique: false,
+      },
+    ]);
+
+    expect(screen.getByLabelText('Enum values')).toHaveValue('AUTHOR, READER');
+    expect(screen.getByLabelText('Field default')).toHaveValue('READER');
   });
 
   it('prevents interactive controls from dragging the node', () => {

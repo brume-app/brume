@@ -16,8 +16,8 @@ describe('Canvas', () => {
 
     await user.click(screen.getByRole('button', { name: /add node/i }));
 
-    expect(screen.getByText('New model')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('id')).toBeInTheDocument();
+    expect(screen.getByLabelText('Model name')).toHaveValue('Model1');
+    expect(screen.getByDisplayValue('Model1')).toBeInTheDocument();
     expect(screen.getByDisplayValue('name')).toBeInTheDocument();
   });
 
@@ -30,7 +30,10 @@ describe('Canvas', () => {
     await user.click(addButton);
     await user.click(addButton);
 
-    expect(screen.getAllByText('New model')).toHaveLength(3);
+    expect(screen.getAllByLabelText('Model name')).toHaveLength(3);
+    expect(screen.getByDisplayValue('Model1')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Model2')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Model3')).toBeInTheDocument();
   });
 
   it('adds, edits and removes a field from a model block', async () => {
