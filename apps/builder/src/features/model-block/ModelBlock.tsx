@@ -40,6 +40,7 @@ export type ModelField = {
 export type ModelNodeData = {
   label: string;
   fields: ModelField[];
+  validationIssues?: string[];
 };
 
 /**
@@ -79,6 +80,7 @@ export function createField(
 export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
   const { updateNodeData } = useReactFlow<ModelNode>();
   const fields = data.fields;
+  const hasValidationIssues = (data.validationIssues?.length ?? 0) > 0;
 
   function updateFields(update: (currentFields: ModelField[]) => ModelField[]) {
     updateNodeData(id, (node) => ({
@@ -108,10 +110,12 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
     <div
       style={{
         minWidth: '260px',
-        border: '1px solid #cbd5e1',
+        border: hasValidationIssues ? '2px solid #dc2626' : '1px solid #cbd5e1',
         borderRadius: '12px',
         background: '#ffffff',
-        boxShadow: '0 6px 18px rgba(15, 23, 42, 0.08)',
+        boxShadow: hasValidationIssues
+          ? '0 0 0 2px rgba(220, 38, 38, 0.16)'
+          : '0 6px 18px rgba(15, 23, 42, 0.08)',
         position: 'relative',
       }}
     >
@@ -129,6 +133,22 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
         >
           {data.label}
         </div>
+
+        {hasValidationIssues && (
+          <ul
+            aria-label="Model validation errors"
+            role="alert"
+            style={{
+              color: '#b91c1c',
+              margin: '0 12px 8px',
+              paddingLeft: '18px',
+            }}
+          >
+            {data.validationIssues?.map((message, index) => (
+              <li key={`${index}-${message}`}>{message}</li>
+            ))}
+          </ul>
+        )}
 
         <div style={{ padding: '8px 12px 12px' }}>
           {fields.length === 0 ? (

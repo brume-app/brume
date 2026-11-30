@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@brume/generator": "workspace:*",
     "@brume/shared": "workspace:*",
     "@xyflow/react": "^12.12.1",
     "react": "^19.3.1",
