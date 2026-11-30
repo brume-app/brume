@@ -13,6 +13,7 @@ ADR-007 makes the `Project` document the canvas state, and ADR-001 asks for a st
 1. **A Yjs `Y.Doc`**: the document lives in Yjs shared types, with `Y.UndoManager` for undo and redo; plain values in a shared type are last-writer-wins.
 2. **A plain store (Zustand) migrated to Yjs later**: simple React state now, but undo needs another library and the whole store must be rewritten when collaboration lands.
 3. **A hosted service (Liveblocks)**: storage, sync and undo are provided, but the data lives on the vendor's servers and needs an account and an API key.
+4. **A Loro document**: another CRDT, with its own `UndoManager` and movable lists, but it is younger, and its docs show sync through a relay server you write yourself.
 
 ## Decision
 
@@ -41,7 +42,7 @@ Scalar values (`name`, `type`, `required`, `defaultValue`) are plain values in t
 
 ## Reason
 
-A `Y.Doc` is the state ADR-001 asks for, used from day one, so collaboration does not need a rewrite of the store. Yjs 13 already gives undo and redo: `Y.UndoManager` tracks only the origins it is told to, so it undoes local changes and leaves remote ones, which a snapshot-based undo cannot do. A plain store would need an undo library now and a second migration later. A hosted service conflicts with self-hosting on our VPS (ADR-006) and makes the canvas data depend on a vendor. Keeping `Project` JSON as the saved format keeps the API, the JSONB column (ADR-003) and the generator unchanged.
+A `Y.Doc` is the state ADR-001 asks for, used from day one, so collaboration does not need a rewrite of the store. Yjs 13 already gives undo and redo: `Y.UndoManager` tracks only the origins it is told to, so it undoes local changes and leaves remote ones, which a snapshot-based undo cannot do. A plain store would need an undo library now and a second migration later. Loro has the same core features, but Yjs has the larger ecosystem: ready network providers and self-hosted servers such as Hocuspocus, which the collaboration work can reuse. A hosted service conflicts with self-hosting on our VPS (ADR-006) and makes the canvas data depend on a vendor. Keeping `Project` JSON as the saved format keeps the API, the JSONB column (ADR-003) and the generator unchanged.
 
 ## Consequences accepted
 
