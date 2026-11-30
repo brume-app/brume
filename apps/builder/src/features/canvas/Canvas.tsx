@@ -4,7 +4,6 @@ import {
   Controls,
   Panel,
   ReactFlow,
-  Edge,
   ReactFlowProvider,
   useEdgesState,
   useReactFlow,
@@ -97,31 +96,6 @@ function CanvasContent() {
         </Panel>
       </ReactFlow>
     </div>
-  );
-}
-
-/**
- * Determines whether a connection can be created between two nodes.
- *
- * @remarks
- * Connections are not allowed if the source and target are the same node,
- * or if a connection already exists between the two nodes with the same
- * source and target handles.
- */
-export function canCreateConnection(
-  connection: Connection | Edge,
-  existingEdges: Edge[],
-): boolean {
-  if (connection.source === connection.target) {
-    return false;
-  }
-
-  return !existingEdges.some(
-    (edge) =>
-      edge.source === connection.source &&
-      edge.target === connection.target &&
-      (edge.sourceHandle ?? null) === (connection.sourceHandle ?? null) &&
-      (edge.targetHandle ?? null) === (connection.targetHandle ?? null),
   );
 }
 
