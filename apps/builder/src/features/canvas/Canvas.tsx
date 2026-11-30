@@ -1,81 +1,104 @@
 import {
+  addEdge,
   Background,
   Controls,
   Panel,
   ReactFlow,
-  addEdge,
-  useEdgesState,
-  useNodesState,
-  Connection,
   Edge,
-  BaseEdge,
-  EdgeProps,
-  EdgeToolbar,
-  getBezierPath,
+  ReactFlowProvider,
+  useEdgesState,
   useReactFlow,
+  useNodesState,
+  type XYPosition,
+  type Connection,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import { ModelBlock, type ModelNode } from '../model-block/ModelBlock';
+import { BLOCK_DRAG_TYPE, BlockPalette } from './BlockPalette';
+import { createModelNode } from './nodeFactory';
 import {
-  createField,
-  ModelBlock,
-  type ModelNode,
-} from '../model-block/ModelBlock';
+  createRelationEdge,
+  RelationEdge,
+  type RelationEdgeModel,
+} from './RelationEdge';
 
 const nodeTypes = { model: ModelBlock };
+const edgeTypes = { relation: RelationEdge };
 
-function BaseCustomEdge({
-  id,
-  sourceX,
-  sourceY,
-  targetX,
-  targetY,
-  sourcePosition,
-  targetPosition,
-  selected,
-}: EdgeProps) {
-  const { deleteElements } = useReactFlow();
-  const [edgePath, centerX, centerY] = getBezierPath({
-    sourceX,
-    sourceY,
-    sourcePosition,
-    targetX,
-    targetY,
-    targetPosition,
-  });
+function CanvasContent() {
+  const [nodes, setNodes, onNodesChange] = useNodesState<ModelNode>([]);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<RelationEdgeModel>([]);
+  const { screenToFlowPosition } = useReactFlow<ModelNode>();
+
+  function handleConnect(connection: Connection) {
+    const newEdge = createRelationEdge(connection, edges);
+    if (newEdge === null) {
+      return;
+    }
+
+    setEdges((currentEdges) => addEdge(newEdge, currentEdges));
+  }
+
+  function handleDragOver(event: React.DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+  }
+
+  function addModelNode(position: XYPosition) {
+    setNodes((currentNodes) => [...currentNodes, createModelNode(position)]);
+  }
+
+  function handleCreateBlock(type: 'model') {
+    if (type !== 'model') {
+      return;
+    }
+
+    setNodes((currentNodes) => {
+      const index = currentNodes.length;
+      return [
+        ...currentNodes,
+        createModelNode({
+          x: 80 + (index % 4) * 320,
+          y: 80 + Math.floor(index / 4) * 220,
+        }),
+      ];
+    });
+  }
+
+  function handleDrop(event: React.DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    if (event.dataTransfer.getData(BLOCK_DRAG_TYPE) !== 'model') {
+      return;
+    }
+
+    addModelNode(screenToFlowPosition({ x: event.clientX, y: event.clientY }));
+  }
 
   return (
-    <>
-      <BaseEdge id={id} path={edgePath} />
-      {selected && (
-        <EdgeToolbar edgeId={id} x={centerX} y={centerY} isVisible>
-          <button
-            type="button"
-            aria-label="Delete edge"
-            title="Delete edge"
-            onClick={() => deleteElements({ edges: [{ id }] })}
-            style={{
-              width: '21px',
-              height: '21px',
-              padding: 0,
-              border: '1px solid #cbd5e1',
-              borderRadius: '50%',
-              background: '#ffffff',
-              color: '#64748b',
-              cursor: 'pointer',
-              fontSize: '18px',
-              lineHeight: '20px',
-              boxShadow: '0 2px 6px rgba(15, 23, 42, 0.12)',
-            }}
-          >
-            ×
-          </button>
-        </EdgeToolbar>
-      )}
-    </>
+    <div
+      data-testid="canvas-drop-zone"
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
+      style={{ width: '100%', height: '100%' }}
+    >
+      <ReactFlow
+        nodes={nodes}
+        onNodesChange={onNodesChange}
+        nodeTypes={nodeTypes}
+        edges={edges}
+        onEdgesChange={onEdgesChange}
+        onConnect={handleConnect}
+        edgeTypes={edgeTypes}
+      >
+        <Background />
+        <Controls />
+        <Panel position="top-left">
+          <BlockPalette onCreateBlock={handleCreateBlock} />
+        </Panel>
+      </ReactFlow>
+    </div>
   );
 }
-
-const edgeTypes = { basicEdge: BaseCustomEdge };
 
 /**
  * Determines whether a connection can be created between two nodes.
@@ -114,78 +137,9 @@ export function canCreateConnection(
  * unmounts.
  */
 export function Canvas() {
-  const [nodes, setNodes, onNodesChange] = useNodesState<ModelNode>([]);
-  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
-
-  function onConnect(connection: Connection) {
-    setEdges((currentEdges) =>
-      canCreateConnection(connection, currentEdges)
-        ? addEdge({ ...connection, type: 'basicEdge' }, currentEdges)
-        : currentEdges,
-    );
-  }
-
-  function addNode() {
-    setNodes((currentNodes) => {
-      const index = currentNodes.length;
-      const newNode: ModelNode = {
-        id: crypto.randomUUID(),
-        type: 'model',
-        position: {
-          x: 240 + (index % 5) * 220,
-          y: Math.floor(index / 5) * 150,
-        },
-        data: {
-          label: 'New model',
-          fields: [
-            createField({ name: 'id', required: true, unique: true }),
-            createField({ name: 'name' }),
-          ],
-        },
-      };
-
-      return [...currentNodes, newNode];
-    });
-  }
-
   return (
-    <ReactFlow
-      nodes={nodes}
-      edges={edges}
-      onNodesChange={onNodesChange}
-      onEdgesChange={onEdgesChange}
-      onConnect={onConnect}
-      isValidConnection={(connection) => canCreateConnection(connection, edges)}
-      nodeTypes={nodeTypes}
-      edgeTypes={edgeTypes}
-    >
-      <Background />
-      <Controls />
-      <Panel
-        position="top-left"
-        style={{
-          top: 0,
-          left: 0,
-          bottom: 0,
-          width: '200px',
-          margin: 0,
-          padding: '16px',
-          boxSizing: 'border-box',
-          background: '#ffffff',
-          borderRight: '1px solid #e2e8f0',
-          boxShadow: '2px 0 8px rgba(15, 23, 42, 0.08)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '12px',
-          alignItems: 'stretch',
-          overflowY: 'auto',
-        }}
-      >
-        <h2 style={{ margin: 0, fontSize: '16px', color: '#0f172a' }}>Nodes</h2>
-        <button type="button" onClick={addNode}>
-          Add Node
-        </button>
-      </Panel>
-    </ReactFlow>
+    <ReactFlowProvider>
+      <CanvasContent />
+    </ReactFlowProvider>
   );
 }
