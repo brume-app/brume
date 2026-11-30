@@ -9,12 +9,14 @@ const INTEGRITY =
 /**
  * Builds a small lockfile with one workspace importer and one package.
  *
- * @param {{ version?: string, resolution?: string }} entry Lines to change.
+ * @param {{ version?: string, resolution?: string, snapshot?: string }} lines
+ *   Lines to change.
  * @returns {string} The lockfile content.
  */
 function lockfile({
-  version = '1.0.0',
+  version = 'version: 1.0.0',
   resolution = `resolution: {integrity: ${INTEGRITY}}`,
+  snapshot = 'pkg@1.0.0: {}',
 } = {}) {
   return [
     "lockfileVersion: '9.0'",
@@ -25,18 +27,28 @@ function lockfile({
     '    dependencies:',
     '      pkg:',
     '        specifier: ^1.0.0',
-    `        version: ${version}`,
+    `        ${version}`,
     '      shared:',
     '        specifier: workspace:*',
     '        version: link:../../packages/shared',
+    '    dependenciesMeta:',
+    '      shared:',
+    '        injected: true',
     '',
     'packages:',
     '',
     '  pkg@1.0.0:',
     `    ${resolution}`,
     '',
+    'snapshots:',
+    '',
+    `  ${snapshot}`,
+    '',
   ].join('\n');
 }
+
+const PKG_VERSION = 'importers.apps/api.dependencies.pkg';
+const PKG_RESOLUTION = 'packages.pkg@1.0.0.resolution';
 
 describe('findLockfileIssues', () => {
   it('accepts registry packages and workspace links', () => {
@@ -49,6 +61,21 @@ describe('findLockfileIssues', () => {
       'utf8',
     );
     expect(findLockfileIssues(content)).toEqual([]);
+  });
+
+  it('accepts CRLF line endings', () => {
+    expect(findLockfileIssues(lockfile().replaceAll('\n', '\r\n'))).toEqual([]);
+  });
+
+  it('accepts a sha1 integrity', () => {
+    const resolution =
+      'resolution: {integrity: sha1-2jmmMbfyzbrUwNHB0ZmtLgbDtC0=}';
+    expect(findLockfileIssues(lockfile({ resolution }))).toEqual([]);
+  });
+
+  it('accepts an injected workspace package', () => {
+    const version = 'version: file:packages/shared';
+    expect(findLockfileIssues(lockfile({ version }))).toEqual([]);
   });
 
   it.each([
@@ -65,35 +92,106 @@ describe('findLockfileIssues', () => {
       'resolution: {commit: 0123abc, repo: https://github.com/evil/pkg, type: git}',
     ],
     ['a local directory', 'resolution: {directory: ../pkg, type: directory}'],
-    ['a block-style resolution', 'resolution:'],
+    ['a quoted key', "'resolution': {tarball: https://evil.example/pkg.tgz}"],
+    [
+      'an escaped key',
+      'resolution: {"\\x74arball": https://evil.example/pkg.tgz}',
+    ],
+    [
+      'a block-style resolution',
+      'resolution:\n      tarball: https://evil.example/pkg.tgz',
+    ],
+    ['a missing resolution', 'cpu: [x64]'],
   ])('rejects %s', (_, resolution) => {
     expect(findLockfileIssues(lockfile({ resolution }))).toEqual([
-      { line: 17, message: 'resolution outside the npm registry' },
+      {
+        path: PKG_RESOLUTION,
+        message: expect.stringMatching(/^resolution outside the npm registry/),
+      },
+    ]);
+  });
+
+  it('rejects a package written on one line', () => {
+    const content = lockfile().replace(
+      `  pkg@1.0.0:\n    resolution: {integrity: ${INTEGRITY}}`,
+      '  pkg@1.0.0: {resolution: {tarball: https://evil.example/pkg.tgz}}',
+    );
+    expect(findLockfileIssues(content)).toEqual([
+      {
+        path: PKG_RESOLUTION,
+        message: expect.stringMatching(/^resolution outside the npm registry/),
+      },
     ]);
   });
 
   it.each([
-    'file:../pkg.tgz',
     'https://evil.example/pkg.tgz',
     'git+ssh://git@github.com/evil/pkg.git',
+    'git@github.com:evil/pkg.git',
     'github:evil/pkg',
+    'gitlab:evil/pkg',
+    'bitbucket:evil/pkg',
+    "'https://evil.example/pkg.tgz'",
   ])('rejects the version %s', (version) => {
-    expect(findLockfileIssues(lockfile({ version }))).toEqual([
-      { line: 9, message: `version outside the npm registry: ${version}` },
+    expect(
+      findLockfileIssues(lockfile({ version: `version: ${version}` })),
+    ).toEqual([
+      {
+        path: PKG_VERSION,
+        message: expect.stringMatching(/^version outside the npm registry/),
+      },
     ]);
   });
 
-  it('rejects a link outside the repository', () => {
-    const version = 'link:../../../outside';
-    expect(findLockfileIssues(lockfile({ version }))).toEqual([
-      { line: 9, message: `link outside the repository: ${version}` },
+  it.each([
+    'link:../../../outside',
+    "'link:../../../outside'",
+    'link:/etc/pkg',
+    'file:../../../pkg.tgz',
+    '"file:..\\\\..\\\\..\\\\pkg"',
+  ])('rejects the path %s', (version) => {
+    expect(
+      findLockfileIssues(lockfile({ version: `version: ${version}` })),
+    ).toEqual([
+      {
+        path: PKG_VERSION,
+        message: expect.stringMatching(/^path outside the repository/),
+      },
     ]);
   });
 
-  it('rejects an absolute link', () => {
-    const version = 'link:/etc/pkg';
-    expect(findLockfileIssues(lockfile({ version }))).toEqual([
-      { line: 9, message: `link outside the repository: ${version}` },
+  it('rejects a missing version', () => {
+    expect(findLockfileIssues(lockfile({ version: 'optional: true' }))).toEqual(
+      [{ path: PKG_VERSION, message: 'missing version' }],
+    );
+  });
+
+  it('rejects an exotic snapshot dependency', () => {
+    const snapshot = 'pkg@1.0.0: {dependencies: {foo: link:../outside}}';
+    expect(findLockfileIssues(lockfile({ snapshot }))).toEqual([
+      {
+        path: 'snapshots.pkg@1.0.0.dependencies.foo',
+        message: 'path outside the repository: link:../outside',
+      },
     ]);
+  });
+
+  it('rejects an exotic snapshot key', () => {
+    const snapshot = 'pkg@https://evil.example/pkg.tgz: {}';
+    expect(findLockfileIssues(lockfile({ snapshot }))).toEqual([
+      {
+        path: 'snapshots.pkg@https://evil.example/pkg.tgz',
+        message:
+          'version outside the npm registry: https://evil.example/pkg.tgz',
+      },
+    ]);
+  });
+
+  it('rejects invalid YAML', () => {
+    const issues = findLockfileIssues(
+      'packages:\n  pkg@1.0.0: {resolution: [\n',
+    );
+    expect(issues.length).toBeGreaterThan(0);
+    expect(issues.every(({ path }) => path === '(yaml)')).toBe(true);
   });
 });
