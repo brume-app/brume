@@ -11,15 +11,23 @@ export default defineConfig({
       {
         test: {
           name: 'node',
-          include: ['apps/api/src/**/*.test.ts', 'packages/*/src/**/*.test.ts'],
+          include: [
+            'apps/api/src/**/*.test.ts',
+            'packages/*/src/**/*.test.ts',
+            'scripts/**/*.test.mjs',
+          ],
         },
       },
     ],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json-summary'],
-      include: ['apps/*/src/**/*.{ts,tsx}', 'packages/*/src/**/*.{ts,tsx}'],
-      exclude: ['**/*.test.{ts,tsx}', 'apps/builder/src/test/**'],
+      include: [
+        'apps/*/src/**/*.{ts,tsx}',
+        'packages/*/src/**/*.{ts,tsx}',
+        'scripts/**/*.mjs',
+      ],
+      exclude: ['**/*.test.{ts,tsx,mjs}', 'apps/builder/src/test/**'],
     },
   },
 });
