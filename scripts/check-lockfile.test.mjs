@@ -203,13 +203,32 @@ describe('findLockfileIssues', () => {
   it.each([
     ['an alias', 'x: &x {tarball: https://evil.example/pkg.tgz}\ny: *x'],
     ['a merge key', 'x: {<<: {tarball: https://evil.example/pkg.tgz}}'],
+    ['a tagged merge key', 'x: {!!merge <<: {a: 1}}'],
+    ['a non-string key', 'x: {1: a}'],
   ])('rejects %s', (_, extra) => {
     expect(findLockfileIssues(`${lockfile()}${extra}\n`)).toEqual([
       { path: '(yaml)', message: expect.stringMatching(/not allowed$/) },
     ]);
   });
 
-  it.each(['', 'hello', 'importers:\npackages:\n'])(
+  it('rejects a YAML directive', () => {
+    const content = `%YAML 1.1\n---\n${lockfile({ version: 'version: link:../../../outside' })}`;
+    expect(findLockfileIssues(content)).toEqual([
+      { path: '(yaml)', message: 'YAML directive not allowed' },
+    ]);
+  });
+
+  it.each(['/tmp/x', '../outside'])('rejects the importer %s', (importer) => {
+    const content = lockfile().replace('  apps/api:', `  ${importer}:`);
+    expect(findLockfileIssues(content)).toEqual([
+      {
+        path: `importers.${importer}`,
+        message: 'importer outside the repository',
+      },
+    ]);
+  });
+
+  it.each(['', 'hello', 'importers:\npackages:\n', 'lockfileVersion:\n'])(
     'rejects the non-lockfile %j',
     (content) => {
       expect(findLockfileIssues(content)).toEqual([

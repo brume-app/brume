@@ -28,8 +28,9 @@ const DEPENDENCY_GROUP = /^(d|\w+D)ependencies$/;
  * nor a workspace `link:` inside the repository. `file:` is always rejected.
  *
  * Versions are checked against an allowlist, so a protocol pnpm adds later is
- * rejected until it is reviewed. Invalid YAML, YAML aliases and merge keys
- * (which pnpm never writes) and a file without `lockfileVersion` are rejected.
+ * rejected until it is reviewed. Invalid YAML, `%YAML` directives, aliases,
+ * merge keys and non-string keys (which pnpm never writes), importers outside
+ * the repository and a file without a `lockfileVersion` string are rejected.
  *
  * @param {string} lockfile Content of `pnpm-lock.yaml`.
  * @returns {LockfileIssue[]} The issues found, empty when the lockfile is clean.
@@ -45,14 +46,25 @@ export function findLockfileIssues(lockfile) {
     }
     if (document.errors.length > 0) continue;
 
-    // Aliases and merge keys could hide entries from this check while pnpm
-    // still reads them, so the lockfile must not use them at all.
+    // This parser and pnpm's can read the same text differently: a `%YAML`
+    // directive changes how keys are typed, and aliases and merge keys can
+    // hide entries. pnpm writes none of them, so they are all rejected.
+    const before = issues.length;
+    if (document.directives.yaml.explicit) {
+      issues.push({ path: '(yaml)', message: 'YAML directive not allowed' });
+    }
     visit(document, {
       Alias() {
         issues.push({ path: '(yaml)', message: 'YAML alias not allowed' });
       },
       Pair(_, pair) {
-        if (isScalar(pair.key) && pair.key.value === '<<') {
+        // A real merge key holds a symbol, so it fails the string test too.
+        if (!isScalar(pair.key) || typeof pair.key.value !== 'string') {
+          issues.push({
+            path: '(yaml)',
+            message: 'non-string key not allowed',
+          });
+        } else if (pair.key.value === '<<') {
           issues.push({
             path: '(yaml)',
             message: 'YAML merge key not allowed',
@@ -60,15 +72,23 @@ export function findLockfileIssues(lockfile) {
         }
       },
     });
+    if (issues.length > before) continue;
 
     const content = document.toJS();
     if (typeof content !== 'object' || content === null) continue;
-    hasLockfileVersion ||= 'lockfileVersion' in content;
+    hasLockfileVersion ||= typeof content.lockfileVersion === 'string';
     const importers = content.importers ?? {};
     const packages = content.packages ?? {};
     const snapshots = content.snapshots ?? {};
 
     for (const [importer, groups] of Object.entries(importers)) {
+      if (!isInsideRepo('.', importer)) {
+        issues.push({
+          path: `importers.${importer}`,
+          message: 'importer outside the repository',
+        });
+        continue;
+      }
       for (const [group, dependencies] of Object.entries(groups ?? {})) {
         if (!DEPENDENCY_GROUP.test(group)) continue;
         for (const [name, dependency] of Object.entries(dependencies ?? {})) {
@@ -103,7 +123,7 @@ export function findLockfileIssues(lockfile) {
     }
   }
 
-  if (!hasLockfileVersion) {
+  if (issues.length === 0 && !hasLockfileVersion) {
     issues.push({ path: '(yaml)', message: 'not a pnpm lockfile' });
   }
 
