@@ -6,41 +6,43 @@
 
 ## Context and problem
 
-ADR-007 makes the `Project` document the canvas state, and ADR-001 asks for a state that stays compatible with Yjs. Neither picks the store that holds the document. Today the nodes live in `useNodesState` inside `Canvas.tsx`, and the model fields live in the node `data`. Undo and redo, saving and later collaboration all depend on this store, so it must be chosen first.
+ADR-007 makes the `Project` document the canvas state, and ADR-001 asks for a state compatible with Yjs. Neither picks the store that holds it. Today the nodes live in React Flow local state and the fields live in node `data`. The canvas needs one store for the document before it can add undo and redo, saving and, later, real-time collaboration.
 
 ## Options considered
 
-1. **A Yjs `Y.Doc` now**: the document lives in Yjs shared types from the start, with undo from `Y.UndoManager`, but the `Project` must be mapped to these types.
-2. **A plain store (Zustand), migrated to Yjs later**: simple and familiar, but undo has to be written or added with a plugin, and the store and its undo must be rewritten when collaboration starts.
-3. **A hosted service (Liveblocks)**: storage, history, network and live cursors are provided, but it is a paid service, and self-hosting is only a paid add-on of its Enterprise plan.
+1. **A Yjs `Y.Doc`**: the document lives in Yjs shared types, with `Y.UndoManager` for undo and redo; plain values in a shared type are last-writer-wins.
+2. **A plain store (Zustand) migrated to Yjs later**: simple React state now, but undo needs another library and the whole store must be rewritten when collaboration lands.
+3. **A hosted service (Liveblocks)**: storage, sync and undo are provided, but the data lives on the vendor's servers and needs an account and an API key.
 
 ## Decision
 
-Use a Yjs `Y.Doc` as the canvas store, wrapped by one store module in `apps/builder`.
+Use a Yjs `Y.Doc` as the only store of the canvas document, with `Y.UndoManager` for undo and redo.
 
-**Mapping.** The document has four top-level shared types:
+**Mapping.** The `Y.Doc` has four root types that follow `projectSchema`:
 
-- `meta`: a `Y.Map` with `version` and `name`.
-- `models`: a `Y.Array` of `Y.Map`, one per model. Each model has `id`, `name` and `fields`, a `Y.Array` of `Y.Map`, one per field. `enumValues` is stored as a plain array.
-- `relations`: a `Y.Array` of `Y.Map`, one per relation.
-- `layout`: a `Y.Map` from a model id to its `{ x, y }` position.
+- `meta`, a `Y.Map` with `version` and `name`.
+- `models`, a `Y.Array` of `Y.Map`, one per model, in the order of `Project.models`. Each model map holds `id`, `name` and `fields`, a `Y.Array` of `Y.Map`, one per field.
+- `relations`, a `Y.Array` of `Y.Map`, one per relation, with `id`, `from`, `to` and `kind`.
+- `layout`, a `Y.Map` from model id to a plain `{ x, y }` value.
 
-Names are plain strings, not `Y.Text`. Lists added to the format later follow the same rule: a `Y.Array` of `Y.Map`.
+Scalar values (`name`, `type`, `required`, `defaultValue`) are plain values in their map. `enumValues` and a `json` default are plain values replaced as a whole. An optional property that has no value is absent from the map, never set to `undefined`. A change that makes other properties invalid updates them in the same transaction: changing a field type removes or converts its `defaultValue`, and removes `enumValues` unless the new type is `enum`. Deleting a model also deletes its layout entry and every relation that uses it, in the same transaction.
 
-**Writes.** Every user action (add, move or delete a block, connect two blocks, edit a field) is one `doc.transact` with a local origin. Components call the store, never `updateNodeData`.
+**Deriving React Flow.** The canvas reads a `Project` snapshot rebuilt after each transaction, never node `data`. Each model gives one node, at its `layout` position; a model without a layout entry is shown at a default position. Each relation gives one edge, and a relation whose `from` or `to` model does not exist gives no edge. Selection, measured sizes and positions during a drag stay in React Flow local state: they are not part of the document and are not undone.
 
-**Derived nodes and edges.** The store listens to the document with `observeDeep`, builds a `Project` with `toJSON()`, and gives it to React with `useSyncExternalStore`. React Flow nodes are derived from `models` and `layout`, and edges from `relations`. Selection and measured sizes stay in React Flow.
+**Undo and redo.** One `Y.UndoManager` tracks all four root types, and only local changes. Local edits run with no transaction origin or with an origin listed in `trackedOrigins`. Loading a project and, later, updates from a network provider use another origin, so they are never undone. The undo history is empty after a project is loaded. One user action is one undo step:
 
-**Undo and redo.** One `Y.UndoManager` covers the four shared types, with `trackedOrigins` set to the local origin only. Only local changes are undone: loading a project, and later the changes of other users, use other origins. During a drag, the position stays in React Flow. On `onNodeDragStop`, the store calls `stopCapturing()` and writes the position once, so a drag is one undo step. Changes made within the default `captureTimeout` (500 ms) are merged into one step.
+- Each action (add, delete, connect, change a field type) is one transaction, and it is never merged with the edit before or after it.
+- Typing in one input may merge into one step, within the `captureTimeout` of the `Y.UndoManager` (500 ms by default).
+- A node drag writes nothing while React Flow reports `dragging: true`. When the drag ends, the final positions of every moved node are written in one transaction. Dragging several selected nodes is therefore one step too.
 
-**Saving and loading.** To save, the store turns the `Y.Doc` into `Project` JSON with `toJSON()`, checks it with `projectSchema` from `packages/shared`, then sends it to the API. An invalid document is not sent. To load, the API response is checked the same way, then written into a new `Y.Doc` with an origin the undo manager ignores, so the undo history starts empty.
+**Saving.** Saving builds a `Project` from the `Y.Doc` and checks it with `projectSchema` from `packages/shared`. When building it, layout entries of a missing model and relations to a missing model are dropped. A document that fails the check is not sent: the user sees the error and the fields it points to, and the `Y.Doc` is not changed. A valid document is sent to the API, which validates it again. A failed request leaves the `Y.Doc` unchanged, the user sees the error, and can retry. Any transaction after the snapshot that was sent, undo included, marks the project as unsaved again. Opening a saved project validates it with `projectSchema` and fills a new `Y.Doc` in one transaction.
 
-**Out of scope.** The network provider (for example `y-websocket`), awareness, live cursors and offline storage. They get their own ADR when collaboration starts.
+**Scope.** The saved format stays `Project` JSON (ADR-007), not the Yjs binary format, so the mapping above can change without migrating saved projects. This ADR does not choose a network provider, the server that relays updates, or live cursors and presence. They belong to the collaboration work.
 
 ## Reason
 
-A `Y.Doc` is the only option that meets ADR-001 without a later rewrite: collaboration only adds a provider on top of the same document. `Y.UndoManager` gives local-only undo and step grouping out of the box, so the store does not need its own history. Yjs 13 is MIT-licensed and has a single dependency. A plain store would be quicker to start, but its state and undo would be thrown away when collaboration lands. Liveblocks would put project data on a third-party service, against the self-hosted setup of ADR-006. The saved document stays the `Project` JSON of ADR-007, stored as JSONB (ADR-003), so the API and the generator do not see Yjs.
+A `Y.Doc` is the state ADR-001 asks for, used from day one, so collaboration does not need a rewrite of the store. Yjs 13 already gives undo and redo: `Y.UndoManager` tracks only the origins it is told to, so it undoes local changes and leaves remote ones, which a snapshot-based undo cannot do. A plain store would need an undo library now and a second migration later. A hosted service conflicts with self-hosting on our VPS (ADR-006) and makes the canvas data depend on a vendor. Keeping `Project` JSON as the saved format keeps the API, the JSONB column (ADR-003) and the generator unchanged.
 
 ## Consequences accepted
 
-The store module must map `Project` to Yjs types and back, and needs its own tests. Yjs shared types are less familiar than a plain store, so every write goes through the store's functions. `toJSON()` must give back exactly what `projectSchema` accepts, so an optional property that is not set is a missing key, not `undefined`. Node positions during a drag are not in the document, so other users will only see the final position. Each new list in the project format must be added to the mapping.
+The canvas code writes through Yjs shared types instead of plain objects, and builds a `Project` snapshot from them, which is more code than a plain store. The document in the store can be invalid while the user types (for example a field name with a space); only saving checks it, so the save error must point to the field. Plain values are last-writer-wins: when collaboration lands, two users typing in the same name at the same time keep only one of the two values, unless names move to `Y.Text`. Adding collaboration still needs a provider, a relay server and a decision on how the server stores the document; until then, conflicts at the edges (a model moved while another user deletes it) are only handled by the rules above. `yjs` becomes a dependency of `apps/builder`.
