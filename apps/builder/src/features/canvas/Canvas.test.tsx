@@ -1,47 +1,56 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Canvas } from './Canvas';
 
 describe('Canvas', () => {
-  it('starts with no nodes', () => {
+  it('starts with no model blocks', () => {
     render(<Canvas />);
 
-    expect(screen.queryByText(/new model/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('New model')).not.toBeInTheDocument();
   });
 
-  it('adds a model block when clicking the add button', async () => {
+  it('adds a model block when activating the palette button', async () => {
     const user = userEvent.setup();
     render(<Canvas />);
 
-    await user.click(screen.getByRole('button', { name: /add node/i }));
+    await user.click(screen.getByRole('button', { name: 'Model' }));
 
     expect(screen.getByLabelText('Model name')).toHaveValue('Model1');
     expect(screen.getByDisplayValue('Model1')).toBeInTheDocument();
     expect(screen.getByDisplayValue('name')).toBeInTheDocument();
   });
 
-  it('adds a new model block on each click', async () => {
-    const user = userEvent.setup();
+  it('adds a model block when dropping it from the palette', () => {
     render(<Canvas />);
-    const addButton = screen.getByRole('button', { name: /add node/i });
 
-    await user.click(addButton);
-    await user.click(addButton);
-    await user.click(addButton);
+    fireEvent.drop(screen.getByTestId('canvas-drop-zone'), {
+      clientX: 320,
+      clientY: 240,
+      dataTransfer: {
+        getData: (type: string) =>
+          type === 'application/brume-block' ? 'model' : '',
+      },
+    });
 
-    expect(screen.getAllByLabelText('Model name')).toHaveLength(3);
+    expect(screen.getAllByLabelText('Model name')).toHaveLength(1);
     expect(screen.getByDisplayValue('Model1')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('Model2')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('Model3')).toBeInTheDocument();
   });
 
   it('adds, edits and removes a field from a model block', async () => {
     const user = userEvent.setup();
     render(<Canvas />);
 
-    await user.click(screen.getByRole('button', { name: /add node/i }));
-    await user.click(screen.getByRole('button', { name: /add field/i }));
+    fireEvent.drop(screen.getByTestId('canvas-drop-zone'), {
+      dataTransfer: {
+        getData: (type: string) =>
+          type === 'application/brume-block' ? 'model' : '',
+      },
+    });
+    const addFieldButtons = screen.getAllByRole('button', {
+      name: /add field/i,
+    });
+    await user.click(addFieldButtons[addFieldButtons.length - 1]);
 
     const newFieldInput = screen.getByDisplayValue('newField');
     expect(newFieldInput).toBeInTheDocument();

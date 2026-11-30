@@ -1,5 +1,5 @@
 import type { Field, FieldType, Model } from '@brume/shared';
-import type { Node, NodeProps } from '@xyflow/react';
+import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { useReactFlow } from '@xyflow/react';
 
 export type { Field as ModelField, FieldType } from '@brume/shared';
@@ -171,233 +171,253 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
         borderRadius: '12px',
         background: '#ffffff',
         boxShadow: '0 6px 18px rgba(15, 23, 42, 0.08)',
-        overflow: 'hidden',
+        position: 'relative',
       }}
     >
-      <div
-        style={{
-          background: '#f8fafc',
-          borderBottom: '1px solid #e2e8f0',
-          padding: '8px 12px',
-          fontWeight: 700,
-          color: '#0f172a',
-        }}
-      >
-        <input
-          aria-label="Model name"
-          className="nodrag"
-          value={data.name}
-          onChange={(event) => updateNodeData(id, { name: event.target.value })}
+      <Handle type="target" position={Position.Left} id="target" />
+      <Handle type="source" position={Position.Right} id="source" />
+      <div style={{ overflow: 'hidden', borderRadius: '11px' }}>
+        <div
           style={{
-            padding: 0,
-            border: 0,
-            background: 'transparent',
-            color: 'inherit',
-            font: 'inherit',
+            background: '#f8fafc',
+            borderBottom: '1px solid #e2e8f0',
+            padding: '8px 12px',
+            fontWeight: 700,
+            color: '#0f172a',
           }}
-        />
-      </div>
+        >
+          <input
+            aria-label="Model name"
+            className="nodrag"
+            value={data.name}
+            onChange={(event) =>
+              updateNodeData(id, { name: event.target.value })
+            }
+            style={{
+              padding: 0,
+              border: 0,
+              background: 'transparent',
+              color: 'inherit',
+              font: 'inherit',
+            }}
+          />
+        </div>
 
-      <div style={{ padding: '8px 12px 12px' }}>
-        {data.fields.length === 0 ? (
-          <div style={{ color: '#64748b', padding: '8px 0' }}>
-            No fields yet
-          </div>
-        ) : (
-          <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
-            {data.fields.map((field) => (
-              <li
-                key={field.id}
-                style={{
-                  display: 'grid',
-                  gap: '8px',
-                  padding: '8px 0',
-                  borderBottom: '1px solid #e2e8f0',
-                }}
-              >
-                <label
-                  style={{ display: 'grid', gap: '4px', fontSize: '12px' }}
+        <div style={{ padding: '8px 12px 12px' }}>
+          {data.fields.length === 0 ? (
+            <div style={{ color: '#64748b', padding: '8px 0' }}>
+              No fields yet
+            </div>
+          ) : (
+            <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+              {data.fields.map((field) => (
+                <li
+                  key={field.id}
+                  style={{
+                    display: 'grid',
+                    gap: '8px',
+                    padding: '8px 0',
+                    borderBottom: '1px solid #e2e8f0',
+                  }}
                 >
-                  <span>Field name</span>
-                  <input
-                    className="nodrag"
-                    aria-label="Field name"
-                    value={field.name}
-                    onChange={(event) =>
-                      updateField(field.id, (currentField) => ({
-                        ...currentField,
-                        name: event.target.value,
-                      }))
-                    }
-                    style={{ padding: '6px 8px' }}
-                  />
-                </label>
-
-                <label
-                  style={{ display: 'grid', gap: '4px', fontSize: '12px' }}
-                >
-                  <span>Field type</span>
-                  <select
-                    className="nodrag"
-                    aria-label="Field type"
-                    value={field.type}
-                    onChange={(event) =>
-                      updateField(field.id, (currentField) =>
-                        changeFieldType(
-                          currentField,
-                          event.target.value as FieldType,
-                        ),
-                      )
-                    }
-                    style={{ padding: '6px 8px' }}
-                  >
-                    {FIELD_TYPES.map((type) => (
-                      <option key={type} value={type}>
-                        {type}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                {field.type === 'enum' && (
                   <label
                     style={{ display: 'grid', gap: '4px', fontSize: '12px' }}
                   >
-                    <span>Enum values</span>
+                    <span>Field name</span>
                     <input
-                      aria-label="Enum values"
                       className="nodrag"
-                      value={field.enumValues.join(', ')}
+                      aria-label="Field name"
+                      value={field.name}
                       onChange={(event) =>
-                        updateField(field.id, (currentField) =>
-                          currentField.type === 'enum'
-                            ? updateEnumValues(currentField, event.target.value)
-                            : currentField,
-                        )
+                        updateField(field.id, (currentField) => ({
+                          ...currentField,
+                          name: event.target.value,
+                        }))
                       }
                       style={{ padding: '6px 8px' }}
                     />
                   </label>
-                )}
 
-                <label
-                  style={{ display: 'grid', gap: '4px', fontSize: '12px' }}
-                >
-                  <span>Default</span>
-                  {field.type === 'boolean' ? (
+                  <label
+                    style={{ display: 'grid', gap: '4px', fontSize: '12px' }}
+                  >
+                    <span>Field type</span>
                     <select
-                      aria-label="Field default"
                       className="nodrag"
-                      value={fieldDefaultValue(field)}
+                      aria-label="Field type"
+                      value={field.type}
                       onChange={(event) =>
                         updateField(field.id, (currentField) =>
-                          updateDefaultValue(currentField, event.target.value),
+                          changeFieldType(
+                            currentField,
+                            event.target.value as FieldType,
+                          ),
                         )
                       }
                       style={{ padding: '6px 8px' }}
                     >
-                      <option value="">No default</option>
-                      <option value="true">true</option>
-                      <option value="false">false</option>
-                    </select>
-                  ) : field.type === 'enum' ? (
-                    <select
-                      aria-label="Field default"
-                      className="nodrag"
-                      value={fieldDefaultValue(field)}
-                      onChange={(event) =>
-                        updateField(field.id, (currentField) =>
-                          updateDefaultValue(currentField, event.target.value),
-                        )
-                      }
-                      style={{ padding: '6px 8px' }}
-                    >
-                      <option value="">No default</option>
-                      {field.enumValues.map((enumValue) => (
-                        <option key={enumValue} value={enumValue}>
-                          {enumValue}
+                      {FIELD_TYPES.map((type) => (
+                        <option key={type} value={type}>
+                          {type}
                         </option>
                       ))}
                     </select>
-                  ) : (
-                    <input
-                      className="nodrag"
-                      aria-label="Field default"
-                      value={fieldDefaultValue(field)}
-                      onChange={(event) =>
-                        updateField(field.id, (currentField) =>
-                          updateDefaultValue(currentField, event.target.value),
-                        )
-                      }
-                      style={{ padding: '6px 8px' }}
-                    />
+                  </label>
+
+                  {field.type === 'enum' && (
+                    <label
+                      style={{ display: 'grid', gap: '4px', fontSize: '12px' }}
+                    >
+                      <span>Enum values</span>
+                      <input
+                        aria-label="Enum values"
+                        className="nodrag"
+                        value={field.enumValues.join(', ')}
+                        onChange={(event) =>
+                          updateField(field.id, (currentField) =>
+                            currentField.type === 'enum'
+                              ? updateEnumValues(
+                                  currentField,
+                                  event.target.value,
+                                )
+                              : currentField,
+                          )
+                        }
+                        style={{ padding: '6px 8px' }}
+                      />
+                    </label>
                   )}
-                </label>
 
-                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                   <label
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                    }}
+                    style={{ display: 'grid', gap: '4px', fontSize: '12px' }}
                   >
-                    <input
-                      className="nodrag"
-                      type="checkbox"
-                      checked={field.required}
-                      onChange={(event) =>
-                        updateField(field.id, (currentField) => ({
-                          ...currentField,
-                          required: event.target.checked,
-                        }))
-                      }
-                    />
-                    Required
+                    <span>Default</span>
+                    {field.type === 'boolean' ? (
+                      <select
+                        aria-label="Field default"
+                        className="nodrag"
+                        value={fieldDefaultValue(field)}
+                        onChange={(event) =>
+                          updateField(field.id, (currentField) =>
+                            updateDefaultValue(
+                              currentField,
+                              event.target.value,
+                            ),
+                          )
+                        }
+                        style={{ padding: '6px 8px' }}
+                      >
+                        <option value="">No default</option>
+                        <option value="true">true</option>
+                        <option value="false">false</option>
+                      </select>
+                    ) : field.type === 'enum' ? (
+                      <select
+                        aria-label="Field default"
+                        className="nodrag"
+                        value={fieldDefaultValue(field)}
+                        onChange={(event) =>
+                          updateField(field.id, (currentField) =>
+                            updateDefaultValue(
+                              currentField,
+                              event.target.value,
+                            ),
+                          )
+                        }
+                        style={{ padding: '6px 8px' }}
+                      >
+                        <option value="">No default</option>
+                        {field.enumValues.map((enumValue) => (
+                          <option key={enumValue} value={enumValue}>
+                            {enumValue}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        className="nodrag"
+                        aria-label="Field default"
+                        value={fieldDefaultValue(field)}
+                        onChange={(event) =>
+                          updateField(field.id, (currentField) =>
+                            updateDefaultValue(
+                              currentField,
+                              event.target.value,
+                            ),
+                          )
+                        }
+                        style={{ padding: '6px 8px' }}
+                      />
+                    )}
                   </label>
-                  <label
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                    }}
+
+                  <div
+                    style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}
                   >
-                    <input
-                      className="nodrag"
-                      type="checkbox"
-                      checked={field.unique}
-                      onChange={(event) =>
-                        updateField(field.id, (currentField) => ({
-                          ...currentField,
-                          unique: event.target.checked,
-                        }))
-                      }
-                    />
-                    Unique
-                  </label>
-                </div>
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                      }}
+                    >
+                      <input
+                        className="nodrag"
+                        type="checkbox"
+                        checked={field.required}
+                        onChange={(event) =>
+                          updateField(field.id, (currentField) => ({
+                            ...currentField,
+                            required: event.target.checked,
+                          }))
+                        }
+                      />
+                      Required
+                    </label>
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                      }}
+                    >
+                      <input
+                        className="nodrag"
+                        type="checkbox"
+                        checked={field.unique}
+                        onChange={(event) =>
+                          updateField(field.id, (currentField) => ({
+                            ...currentField,
+                            unique: event.target.checked,
+                          }))
+                        }
+                      />
+                      Unique
+                    </label>
+                  </div>
 
-                <button
-                  className="nodrag"
-                  type="button"
-                  onClick={() => removeField(field.id)}
-                  style={{ justifySelf: 'start' }}
-                >
-                  Remove field
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+                  <button
+                    className="nodrag"
+                    type="button"
+                    onClick={() => removeField(field.id)}
+                    style={{ justifySelf: 'start' }}
+                  >
+                    Remove field
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
 
-        <button
-          className="nodrag"
-          type="button"
-          onClick={addField}
-          style={{ marginTop: '8px', width: '100%' }}
-        >
-          Add field
-        </button>
+          <button
+            className="nodrag"
+            type="button"
+            onClick={addField}
+            style={{ marginTop: '8px', width: '100%' }}
+          >
+            Add field
+          </button>
+        </div>
       </div>
     </div>
   );

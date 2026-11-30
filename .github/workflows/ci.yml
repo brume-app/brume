@@ -64,3 +64,27 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm -r --if-present build
+
+  lockfile:
+    name: Lockfile sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      # The checker must not run code installed from the lockfile it checks,
+      # so its parser comes straight from the registry, outside the repository.
+      # Keep this version in sync with the yaml devDependency.
+      - name: Install the YAML parser
+        working-directory: ${{ runner.temp }}
+        run: >-
+          npm install --no-save --ignore-scripts --no-audit --no-fund
+          --registry=https://registry.npmjs.org/ yaml@2.9.1
+      - name: Check the lockfile sources
+        run: |
+          cp scripts/check-lockfile.mjs "$RUNNER_TEMP/"
+          node "$RUNNER_TEMP/check-lockfile.mjs" pnpm-lock.yaml
