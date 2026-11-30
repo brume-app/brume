@@ -10,6 +10,7 @@ import {
 import type { RelationKind } from '@brume/shared';
 import type { ModelNode } from '../model-block/ModelBlock';
 
+/** Data for a relation edge, including its cardinality and validation issues. */
 export type RelationEdgeData = {
   kind: RelationKind;
 };
