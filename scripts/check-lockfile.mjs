@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import console from 'node:console';
 import process from 'node:process';
-import { parseAllDocuments } from 'yaml';
+import { isScalar, parseAllDocuments, visit } from 'yaml';
 
 /**
  * A lockfile entry that resolves a package from outside the npm registry.
@@ -13,8 +13,10 @@ import { parseAllDocuments } from 'yaml';
  */
 
 const INTEGRITY = /^sha(1|256|384|512)-[A-Za-z0-9+/]+={0,2}$/;
-const REGISTRY_VERSION = /^(@[^@/]+\/)?([^@]+@)?\d/;
-const LOCAL_PROTOCOL = /^(link|file):(.*)$/;
+// A registry version, optionally behind an alias name and with peer suffixes:
+// `1.0.0`, `string-width@4.2.3`, `1.0.0(react@19.0.0)`. Never a `:`.
+const REGISTRY_VERSION = /^(@[a-z0-9][\w.-]*\/)?([a-z0-9][\w.-]*@)?\d[^:]*$/i;
+const WORKSPACE_LINK = /^link:(.*)$/;
 // Importer fields that list dependencies, unlike `dependenciesMeta` or
 // `publishDirectory`: dependencies, devDependencies, packageManagerDependencies...
 const DEPENDENCY_GROUP = /^(d|\w+D)ependencies$/;
@@ -23,10 +25,11 @@ const DEPENDENCY_GROUP = /^(d|\w+D)ependencies$/;
  * Finds every entry of a `pnpm-lock.yaml` that does not come from the npm
  * registry: a resolution with anything else than an `integrity` hash
  * (`tarball:`, git, directory), or a version that is not a registry version
- * nor a `link:` or `file:` path inside the repository.
+ * nor a workspace `link:` inside the repository. `file:` is always rejected.
  *
  * Versions are checked against an allowlist, so a protocol pnpm adds later is
- * rejected until it is reviewed. A lockfile that is not valid YAML is rejected.
+ * rejected until it is reviewed. Invalid YAML, YAML aliases and merge keys
+ * (which pnpm never writes) and a file without `lockfileVersion` are rejected.
  *
  * @param {string} lockfile Content of `pnpm-lock.yaml`.
  * @returns {LockfileIssue[]} The issues found, empty when the lockfile is clean.
@@ -34,6 +37,7 @@ const DEPENDENCY_GROUP = /^(d|\w+D)ependencies$/;
 export function findLockfileIssues(lockfile) {
   /** @type {LockfileIssue[]} */
   const issues = [];
+  let hasLockfileVersion = false;
 
   for (const document of parseAllDocuments(lockfile)) {
     for (const error of document.errors) {
@@ -41,18 +45,35 @@ export function findLockfileIssues(lockfile) {
     }
     if (document.errors.length > 0) continue;
 
-    const {
-      importers = {},
-      packages = {},
-      snapshots = {},
-    } = document.toJS() ?? {};
+    // Aliases and merge keys could hide entries from this check while pnpm
+    // still reads them, so the lockfile must not use them at all.
+    visit(document, {
+      Alias() {
+        issues.push({ path: '(yaml)', message: 'YAML alias not allowed' });
+      },
+      Pair(_, pair) {
+        if (isScalar(pair.key) && pair.key.value === '<<') {
+          issues.push({
+            path: '(yaml)',
+            message: 'YAML merge key not allowed',
+          });
+        }
+      },
+    });
+
+    const content = document.toJS();
+    if (typeof content !== 'object' || content === null) continue;
+    hasLockfileVersion ||= 'lockfileVersion' in content;
+    const importers = content.importers ?? {};
+    const packages = content.packages ?? {};
+    const snapshots = content.snapshots ?? {};
 
     for (const [importer, groups] of Object.entries(importers)) {
       for (const [group, dependencies] of Object.entries(groups ?? {})) {
         if (!DEPENDENCY_GROUP.test(group)) continue;
         for (const [name, dependency] of Object.entries(dependencies ?? {})) {
           checkVersion(issues, `importers.${importer}.${group}.${name}`, {
-            base: importer,
+            importer,
             version: dependency?.version,
           });
         }
@@ -74,12 +95,16 @@ export function findLockfileIssues(lockfile) {
       for (const group of ['dependencies', 'optionalDependencies']) {
         for (const [name, version] of Object.entries(snapshot?.[group] ?? {})) {
           checkVersion(issues, `snapshots.${key}.${group}.${name}`, {
-            base: '.',
+            importer: undefined,
             version,
           });
         }
       }
     }
+  }
+
+  if (!hasLockfileVersion) {
+    issues.push({ path: '(yaml)', message: 'not a pnpm lockfile' });
   }
 
   return issues;
@@ -105,7 +130,8 @@ function isRegistryResolution(resolution) {
 
 /**
  * Checks the version part of a `packages` or `snapshots` key, like
- * `@scope/name@1.0.0(peer@2.0.0)`.
+ * `@scope/name@1.0.0(peer@2.0.0)`. Peers in the suffix have their own
+ * `packages` entry, which is checked on its own.
  *
  * @param {LockfileIssue[]} issues Where to add the issue.
  * @param {string} path Where the key is.
@@ -114,34 +140,34 @@ function isRegistryResolution(resolution) {
 function checkKey(issues, path, key) {
   const separator = key.indexOf('@', 1);
   checkVersion(issues, path, {
-    base: '.',
+    importer: undefined,
     version: separator === -1 ? undefined : key.slice(separator + 1),
   });
 }
 
 /**
- * Adds an issue unless the version is a registry version, or a `link:` or
- * `file:` path that stays inside the repository.
+ * Adds an issue unless the version is a registry version, or a `link:` from
+ * an importer that stays inside the repository.
  *
  * @param {LockfileIssue[]} issues Where to add the issue.
  * @param {string} path Where the version is.
- * @param {{ base: string, version: unknown }} entry The version and the
- *   directory its relative paths start from.
+ * @param {{ importer: string | undefined, version: unknown }} entry The
+ *   version and the importer its `link:` starts from, if it is in an importer.
  */
-function checkVersion(issues, path, { base, version }) {
+function checkVersion(issues, path, { importer, version }) {
   if (typeof version !== 'string') {
     issues.push({ path, message: 'missing version' });
     return;
   }
   if (REGISTRY_VERSION.test(version)) return;
 
-  const local = LOCAL_PROTOCOL.exec(version);
-  if (local && isInsideRepo(base, local[2])) return;
+  const link = WORKSPACE_LINK.exec(version);
+  if (link && importer !== undefined && isInsideRepo(importer, link[1])) return;
 
   issues.push({
     path,
-    message: local
-      ? `path outside the repository: ${version}`
+    message: link
+      ? `link outside the workspace: ${version}`
       : `version outside the npm registry: ${version}`,
   });
 }

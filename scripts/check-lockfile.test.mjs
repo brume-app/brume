@@ -73,8 +73,8 @@ describe('findLockfileIssues', () => {
     expect(findLockfileIssues(lockfile({ resolution }))).toEqual([]);
   });
 
-  it('accepts an injected workspace package', () => {
-    const version = 'version: file:packages/shared';
+  it('accepts aliases and peer suffixes', () => {
+    const version = 'version: string-width@4.2.3(react@19.0.0)';
     expect(findLockfileIssues(lockfile({ version }))).toEqual([]);
   });
 
@@ -132,6 +132,11 @@ describe('findLockfileIssues', () => {
     'gitlab:evil/pkg',
     'bitbucket:evil/pkg',
     "'https://evil.example/pkg.tgz'",
+    "'git+ssh://git@1.2.3.4/evil/pkg.git'",
+    "'https://evil.example/pkg@1.tgz'",
+    'file:packages/shared',
+    'file:../../../pkg.tgz',
+    "'file:../../../x@1'",
   ])('rejects the version %s', (version) => {
     expect(
       findLockfileIssues(lockfile({ version: `version: ${version}` })),
@@ -147,15 +152,15 @@ describe('findLockfileIssues', () => {
     'link:../../../outside',
     "'link:../../../outside'",
     'link:/etc/pkg',
-    'file:../../../pkg.tgz',
-    '"file:..\\\\..\\\\..\\\\pkg"',
-  ])('rejects the path %s', (version) => {
+    "'link:../../../outside@1'",
+    '"link:..\\\\..\\\\..\\\\pkg"',
+  ])('rejects the link %s', (version) => {
     expect(
       findLockfileIssues(lockfile({ version: `version: ${version}` })),
     ).toEqual([
       {
         path: PKG_VERSION,
-        message: expect.stringMatching(/^path outside the repository/),
+        message: expect.stringMatching(/^link outside the workspace/),
       },
     ]);
   });
@@ -171,7 +176,7 @@ describe('findLockfileIssues', () => {
     expect(findLockfileIssues(lockfile({ snapshot }))).toEqual([
       {
         path: 'snapshots.pkg@1.0.0.dependencies.foo',
-        message: 'path outside the repository: link:../outside',
+        message: 'link outside the workspace: link:../outside',
       },
     ]);
   });
@@ -194,4 +199,22 @@ describe('findLockfileIssues', () => {
     expect(issues.length).toBeGreaterThan(0);
     expect(issues.every(({ path }) => path === '(yaml)')).toBe(true);
   });
+
+  it.each([
+    ['an alias', 'x: &x {tarball: https://evil.example/pkg.tgz}\ny: *x'],
+    ['a merge key', 'x: {<<: {tarball: https://evil.example/pkg.tgz}}'],
+  ])('rejects %s', (_, extra) => {
+    expect(findLockfileIssues(`${lockfile()}${extra}\n`)).toEqual([
+      { path: '(yaml)', message: expect.stringMatching(/not allowed$/) },
+    ]);
+  });
+
+  it.each(['', 'hello', 'importers:\npackages:\n'])(
+    'rejects the non-lockfile %j',
+    (content) => {
+      expect(findLockfileIssues(content)).toEqual([
+        { path: '(yaml)', message: 'not a pnpm lockfile' },
+      ]);
+    },
+  );
 });
