@@ -1,5 +1,6 @@
 import type { GenerationIssue } from '@brume/generator';
 
+/** Validation messages grouped by the canvas items they affect. */
 export type CanvasValidationTargets = {
   modelIssues: Map<string, string[]>;
   relationIssues: Map<string, string[]>;
