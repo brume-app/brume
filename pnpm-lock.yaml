@@ -164,6 +164,7 @@ settings:
 
 overrides:
   effect@<3.22.1: ^3.22.1
+  cross-spawn@<7.1.0: ^7.1.0
 
 importers:
 
