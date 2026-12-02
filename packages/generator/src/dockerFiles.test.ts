@@ -29,6 +29,7 @@ describe('dockerFiles', () => {
       'docker-compose.yml',
       '.env.example',
       '.dockerignore',
+      '.gitignore',
     ]);
   });
 
@@ -67,9 +68,18 @@ describe('dockerFiles', () => {
     expect(contentOf('Dockerfile')).toMatch(/^USER node$/m);
   });
 
-  it('keeps the local .env and dependencies out of the image', () => {
-    expect(contentOf('.dockerignore').split('\n')).toEqual(
-      expect.arrayContaining(['.env', 'node_modules']),
+  it.each(['.dockerignore', '.gitignore'])(
+    'keeps the local .env and dependencies out of %s',
+    (path) => {
+      expect(contentOf(path).split('\n')).toEqual(
+        expect.arrayContaining(['.env', 'node_modules']),
+      );
+    },
+  );
+
+  it('checks PostgreSQL over TCP, so it is healthy only once it really started', () => {
+    expect(contentOf('docker-compose.yml')).toContain(
+      'pg_isready -h 127.0.0.1',
     );
   });
 });

@@ -21,6 +21,7 @@ describe('generate', () => {
     expect(result.ok && result.files.map((file) => file.path)).toEqual([
       '.dockerignore',
       '.env.example',
+      '.gitignore',
       'Dockerfile',
       'docker-compose.yml',
       'package.json',

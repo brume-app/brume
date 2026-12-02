@@ -24,17 +24,22 @@ const TSCONFIG = `{
 const SERVER = `import express from 'express';
 
 const app = express();
-const port = Number(process.env.PORT ?? 3000);
+const port = Number(process.env.PORT) || 3000;
 
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok' });
 });
 
-app.listen(port, (error) => {
+const server = app.listen(port, (error) => {
   if (error) {
     throw error;
   }
   console.log(\`Server listening on port \${port}\`);
+});
+
+// docker compose stop sends SIGTERM: finish the requests in progress, then exit
+process.on('SIGTERM', () => {
+  server.close();
 });
 `;
 
@@ -44,6 +49,11 @@ app.listen(port, (error) => {
  * @example
  * `packageName('My Shop!')` returns `'my-shop'`.
  *
+ * @remarks
+ * Accents are removed from Latin letters. Other characters (`ß`, Cyrillic,
+ * CJK...) become dashes, so a name with no Latin letter or digit gives
+ * `backend`.
+ *
  * @param projectName - The name of the project, as written by the user.
  * @returns A lowercase name made of letters, digits and dashes, or `backend`
  * when nothing is left.
@@ -51,7 +61,7 @@ app.listen(port, (error) => {
 export function packageName(projectName: string): string {
   const name = projectName
     .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .slice(0, MAX_PACKAGE_NAME_LENGTH)
@@ -64,7 +74,8 @@ export function packageName(projectName: string): string {
  *
  * @remarks
  * The server answers `GET /health` with `{ "status": "ok" }` and listens on
- * `PORT` (3000 by default). The routes of the project come with #115.
+ * `PORT` (3000 when it is missing or not a number), and stops cleanly on
+ * `SIGTERM`. The routes of the project come with #115.
  *
  * @param projectName - The name of the project, used for the package name.
  * @returns `package.json`, `tsconfig.json` and `src/server.ts`.

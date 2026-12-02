@@ -1,20 +1,20 @@
 import type { GeneratedFile } from './types';
 
-const DOCKERFILE = `# Build stage: install every dependency and compile TypeScript
+const DOCKERFILE = `# Build stage: install every dependency, compile TypeScript, then drop the dev dependencies
 FROM node:26.13.1-alpine AS build
 WORKDIR /app
 COPY package.json ./
 RUN npm install
 COPY tsconfig.json ./
 COPY src ./src
-RUN npm run build
+RUN npm run build && npm prune --omit=dev
 
-# Runtime stage: production dependencies and compiled code only
+# Runtime stage: the same production dependencies the code was built with, and the compiled code
 FROM node:26.13.1-alpine
 ENV NODE_ENV=production
 WORKDIR /app
 COPY package.json ./
-RUN npm install --omit=dev
+COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 USER node
 EXPOSE 3000
@@ -35,7 +35,7 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 5s
       timeout: 5s
       retries: 10
@@ -82,6 +82,11 @@ dist
 .env
 `;
 
+const GITIGNORE = `node_modules
+dist
+.env
+`;
+
 /**
  * Generates the files that run the backend with Docker.
  *
@@ -91,8 +96,8 @@ dist
  * `.env.example` are the defaults of `docker-compose.yml`, so the project
  * starts without a `.env` file.
  *
- * @returns `Dockerfile`, `docker-compose.yml`, `.env.example` and
- * `.dockerignore`.
+ * @returns `Dockerfile`, `docker-compose.yml`, `.env.example`,
+ * `.dockerignore` and `.gitignore`, which keeps `.env` out of the repository.
  */
 export function dockerFiles(): GeneratedFile[] {
   return [
@@ -100,5 +105,6 @@ export function dockerFiles(): GeneratedFile[] {
     { path: 'docker-compose.yml', content: DOCKER_COMPOSE },
     { path: '.env.example', content: ENV_EXAMPLE },
     { path: '.dockerignore', content: DOCKERIGNORE },
+    { path: '.gitignore', content: GITIGNORE },
   ];
 }
