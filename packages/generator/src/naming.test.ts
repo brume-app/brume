@@ -19,6 +19,12 @@ describe('relationFieldName and listFieldName', () => {
     ['HTTPRequest', 'httpRequest', 'httpRequests'],
     ['URL2Link', 'url2Link', 'url2Links'],
     ['API_KEY', 'api_key', 'api_keys'],
+    ['UserURL', 'userURL', 'userURLs'],
+    ['ProductID', 'productID', 'productIDs'],
+    ['PlanB', 'planB', 'planBs'],
+    // Plural acronyms keep an odd casing, accepted for now (see the TSDoc).
+    ['URLs', 'urLs', 'urLs'],
+    ['IDs', 'iDs', 'iDs'],
   ])('names the relation fields to %s %s and %s', (model, one, many) => {
     expect(relationFieldName(model)).toBe(one);
     expect(listFieldName(model)).toBe(many);

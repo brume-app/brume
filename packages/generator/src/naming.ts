@@ -12,7 +12,9 @@ export const PRIMARY_KEY_NAME = 'id';
  * @remarks
  * Acronyms stay readable: `URL` gives `url`, `APIKey` gives `apiKey` and
  * `HTTPRequest` gives `httpRequest`. A name with no lowercase letter is fully
- * lowercased (`API_KEY` gives `api_key`).
+ * lowercased (`API_KEY` gives `api_key`). A model named with a plural acronym
+ * keeps an odd casing (`URLs` gives `urLs`, `IDs` gives `iDs`): the casing
+ * cannot tell the final `s` from a new word, and such names are rare.
  */
 export function relationFieldName(modelName: string): string {
   return camelCase(modelName);
@@ -25,10 +27,13 @@ export function relationFieldName(modelName: string): string {
  * @remarks
  * Same casing as {@link relationFieldName}, pluralized with `pluralize`:
  * irregular plurals are right (`Person` gives `people`) and uncountable nouns
- * keep their form (`Sheep` gives `sheep`).
+ * keep their form (`Sheep` gives `sheep`). A name that ends with a capital,
+ * like an acronym, takes a plain `s` (`UserURL` gives `userURLs`), because
+ * `pluralize` copies the case of the last letter (`userURLS`).
  */
 export function listFieldName(modelName: string): string {
-  return pluralize(camelCase(modelName));
+  const name = camelCase(modelName);
+  return /[A-Z]$/.test(name) ? `${name}s` : pluralize(name);
 }
 
 /**
