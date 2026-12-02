@@ -15,6 +15,20 @@ describe('generate', () => {
     expect(result.ok).toBe(true);
   });
 
+  it('outputs the server and Docker files, sorted by path', async () => {
+    const result = await generate(blogProject);
+
+    expect(result.ok && result.files.map((file) => file.path)).toEqual([
+      '.dockerignore',
+      '.env.example',
+      'Dockerfile',
+      'docker-compose.yml',
+      'package.json',
+      'src/server.ts',
+      'tsconfig.json',
+    ]);
+  });
+
   it('returns the issues instead of files when the project is invalid', async () => {
     const issues = [
       { path: ['models', 0, 'name'], message: 'Duplicate model name' },
