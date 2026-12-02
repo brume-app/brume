@@ -32,7 +32,8 @@ const tempRoot = fileURLToPath(
 /**
  * Writes files to a temporary folder and runs the Prisma CLI of the same
  * version as `apps/api` there, so it reads the generated `prisma.config.ts`.
- * Resolves with the command output, rejects when the command fails.
+ * Resolves with the command output. Rejects with Prisma's whole output when
+ * the command fails or runs for more than 50 seconds.
  */
 async function runPrisma(
   files: Map<string, string>,
@@ -48,9 +49,23 @@ async function runPrisma(
     const { stdout } = await promisify(execFile)(
       process.execPath,
       [prismaCli, ...args],
-      { cwd: folder, env: { ...process.env, CHECKPOINT_DISABLE: '1' } },
+      {
+        cwd: folder,
+        env: { ...process.env, CHECKPOINT_DISABLE: '1' },
+        // Stops a stuck Prisma before the 60-second test timeout.
+        timeout: 50_000,
+      },
     );
     return stdout;
+  } catch (error) {
+    // Prisma prints some failures on stdout: keep both streams in the error.
+    const { stdout = '', stderr = '' } = error as {
+      stdout?: string;
+      stderr?: string;
+    };
+    throw new Error(`prisma ${args.join(' ')} failed:\n${stdout}${stderr}`, {
+      cause: error,
+    });
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
@@ -182,10 +197,12 @@ describe('generateFiles', () => {
     const unaligned = `${datasource}model Item {\n  id String @id\n  name String\n}\n`;
 
     await Promise.all([
-      expect(runPrisma(schemaOnly(invalid), 'validate')).rejects.toThrow(),
+      expect(runPrisma(schemaOnly(invalid), 'validate')).rejects.toThrow(
+        /P1012/,
+      ),
       expect(
         runPrisma(schemaOnly(unaligned), 'format', '--check'),
-      ).rejects.toThrow(),
+      ).rejects.toThrow(/There are unformatted files/),
     ]);
   }, 60_000);
 
@@ -215,6 +232,8 @@ describe('generateFiles', () => {
         'ALTER TABLE "Comment" ADD CONSTRAINT "Comment_postId_fkey" FOREIGN KEY ("postId") REFERENCES "Post"("id")',
         'ALTER TABLE "Comment" ADD CONSTRAINT "Comment_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id")',
         'CREATE INDEX "Post_userId_idx" ON "Post"("userId")',
+        'CREATE INDEX "Comment_postId_idx" ON "Comment"("postId")',
+        'CREATE INDEX "Comment_userId_idx" ON "Comment"("userId")',
       ],
     ],
     [
