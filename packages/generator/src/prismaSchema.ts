@@ -35,7 +35,8 @@ const PRISMA_TYPES = {
  *   index, and `post Post?` on `User`.
  * - `many-to-many`: a list on each side; Prisma creates the join table.
  *
- * Relations are optional until they can be required (#119). The output is laid
+ * Relations are optional until they can be required (#119); the side of a
+ * one-to-one without the key always stays optional, as Prisma requires. The output is laid
  * out exactly like `prisma format`, and the same project always gives the same
  * schema.
  */
@@ -83,7 +84,14 @@ function modelBlock(model: ParsedModel): string {
 
 /** The row of a relation field, followed by the row of its foreign key. */
 function relationRows(field: RelationField): string[][] {
-  const type = field.target.name + (field.isList ? '[]' : optional(field));
+  // Prisma rejects a required field on the side of a one-to-one that has no
+  // key, so that side stays optional even once relations can be required.
+  const modifier = field.isList
+    ? '[]'
+    : field.foreignKey
+      ? optional(field)
+      : '?';
+  const type = field.target.name + modifier;
   const key = field.foreignKey;
   if (!key) return [[field.name, type, '']];
   return [

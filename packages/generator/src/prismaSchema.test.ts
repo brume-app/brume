@@ -190,6 +190,24 @@ describe('prismaSchema relations', () => {
     );
   });
 
+  it('keeps the side of a one-to-one without the key optional, even if marked required', () => {
+    const model = parse({
+      version: 1,
+      name: 'Test',
+      models: [
+        { id: 'user', name: 'User', fields: [] },
+        { id: 'profile', name: 'Profile', fields: [] },
+      ],
+      relations: [
+        { id: 'link', from: 'user', to: 'profile', kind: 'one-to-one' },
+      ],
+      layout: {},
+    });
+    model.models[0].relationFields[0].required = true;
+
+    expect(prismaSchema(model)).toContain('  profile Profile?\n');
+  });
+
   it('writes a many-to-many relation as a list on each side', () => {
     const schema = schemaWithRelation('many-to-many', 'Product', 'Category');
 
