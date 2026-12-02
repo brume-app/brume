@@ -160,12 +160,12 @@ export function ModelBlock({ data, id, selected }: NodeProps<ModelNode>) {
 
         <Handle
           type="source"
-          position={Position.Top}
+          position={Position.Left}
           style={{ background: '#0f172a', width: '0.6rem', height: '0.6rem' }}
         />
         <Handle
           type="target"
-          position={Position.Bottom}
+          position={Position.Right}
           style={{ background: '#0f172a', width: '0.6rem', height: '0.6rem' }}
         />
 
