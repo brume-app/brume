@@ -144,6 +144,26 @@ describe('parse', () => {
     ]);
   });
 
+  it('copies nested field values, so changing the result leaves the project unchanged', () => {
+    const project = structuredClone(shopProject);
+    project.models[1].fields[1] = {
+      ...project.models[1].fields[1],
+      type: 'json',
+      defaultValue: { theme: 'dark' },
+    };
+    const expected = structuredClone(project);
+    const [user, profile] = parse(project).models;
+
+    const role = user.fields[1];
+    const preferences = profile.fields[1];
+    if (role.type === 'enum') role.enumValues.push('GUEST');
+    if (preferences.type === 'json') {
+      (preferences.defaultValue as { theme: string }).theme = 'light';
+    }
+
+    expect(project).toEqual(expected);
+  });
+
   it('throws when a relation points to an unknown model', () => {
     const project: Project = {
       ...blogProject,

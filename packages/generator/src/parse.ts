@@ -175,9 +175,12 @@ export function parse(project: Project): ProjectModel {
 }
 
 function parseField(modelName: string, field: Field): ParsedField {
-  return field.type === 'enum'
-    ? { ...field, enumName: enumName(modelName, field.name) }
-    : { ...field };
+  // A deep copy: enum values and JSON defaults must not be shared with the
+  // project, which the canvas keeps editing.
+  const copy = structuredClone(field);
+  return copy.type === 'enum'
+    ? { ...copy, enumName: enumName(modelName, copy.name) }
+    : copy;
 }
 
 function parseRelation(
