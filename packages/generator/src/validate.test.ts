@@ -349,6 +349,29 @@ describe('validate field names', () => {
     ]);
   });
 
+  it('reports two many-to-many relations whose join tables get the same shortened name', () => {
+    const modelName = `L${'o'.repeat(59)}`;
+    const project = variant(blogProject, (copy) => {
+      copy.models.push(
+        model('long', modelName),
+        model('tag', 'Tag'),
+        model('topic', 'Topic'),
+      );
+      copy.relations.push(
+        relation('long-tags', 'long', 'tag', 'many-to-many'),
+        relation('long-topics', 'long', 'topic', 'many-to-many'),
+      );
+    });
+    const table = `_${modelName}To`;
+
+    expect(validate(project)).toEqual([
+      {
+        path: ['relations', 4],
+        message: `This relation and the relation ${modelName} → Tag would share the join table "${table}": Prisma shortens join table names to the 63 characters PostgreSQL allows`,
+      },
+    ]);
+  });
+
   it('reports a generated foreign key longer than PostgreSQL allows', () => {
     const modelName = `L${'o'.repeat(61)}`;
     const project = variant(blogProject, (copy) => {

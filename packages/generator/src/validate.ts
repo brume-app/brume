@@ -60,6 +60,8 @@ interface LinkedRelation {
  *   adds: the primary key `id`, the foreign keys and the relation fields.
  * - A generated foreign key or enum name longer than 63 characters:
  *   PostgreSQL would shorten it, and two shortened names could clash.
+ * - Two many-to-many relations whose join tables would get the same name:
+ *   Prisma names them `_<A>To<B>` and shortens the name to 63 characters.
  *
  * @returns Every issue found, or an empty array if the project is valid.
  */
@@ -71,6 +73,7 @@ export function validate(project: Project): GenerationIssue[] {
     ...duplicateEnumValues(project),
     ...typeNameIssues(project),
     ...fieldNameIssues(project, linked),
+    ...joinTableIssues(linked),
   ];
 }
 
@@ -296,6 +299,26 @@ function fieldNameIssues(
       );
     return [...clashes, ...tooLongKeys];
   });
+}
+
+function joinTableIssues(linked: LinkedRelation[]): GenerationIssue[] {
+  // Prisma sorts the two model names by code point, like `sort()` does for
+  // identifiers, and cuts the table name to the length PostgreSQL allows.
+  const tables = linked
+    .filter((relation) => relation.kind === 'many-to-many')
+    .map((relation) => ({
+      relation,
+      name: `_${[relation.from.name, relation.to.name].sort().join('To')}`.slice(
+        0,
+        projectLimits.identifierLength,
+      ),
+    }));
+  return duplicates(tables, (table) => table.name).map(([table, first]) =>
+    issue(
+      ['relations', table.relation.index],
+      `This relation and the relation ${first.relation.from.name} → ${first.relation.to.name} would share the join table "${table.name}": Prisma shortens join table names to the ${projectLimits.identifierLength} characters PostgreSQL allows`,
+    ),
+  );
 }
 
 function describeField(field: FieldName, which: 'this' | 'other'): string {
