@@ -98,6 +98,7 @@ describe('prismaSchema', () => {
       { type: 'json', defaultValue: { theme: 'dark' } },
       '"{\\"theme\\":\\"dark\\"}"',
     ],
+    ['the JSON value null', { type: 'json', defaultValue: null }, '"null"'],
     [
       'an enum value',
       { type: 'enum', enumValues: ['DRAFT', 'DONE'], defaultValue: 'DONE' },

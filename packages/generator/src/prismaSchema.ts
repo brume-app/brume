@@ -88,6 +88,8 @@ function defaultValue(field: ParsedField): string | undefined {
         ? 'now()'
         : JSON.stringify(field.defaultValue);
     case 'json':
+      // A `null` default is the JSON value null, as the project says, not a
+      // database NULL: an optional field with no default already gets NULL.
       return JSON.stringify(JSON.stringify(field.defaultValue));
     case 'enum':
       return field.defaultValue;
