@@ -65,7 +65,10 @@ export interface ForeignKey {
   name: string;
   /** Model whose primary key is stored. */
   target: ParsedModel;
-  /** Whether two records can point to the same target (one-to-one). */
+  /**
+   * Whether at most one record can point to each target (one-to-one). A
+   * one-to-many key is not unique: many posts point to the same user.
+   */
   unique: boolean;
   /** Whether a record must point to a target. Always `false` until #119. */
   required: boolean;
