@@ -29,6 +29,8 @@ export interface ProjectModel {
  * A model with everything the generator adds to it.
  */
 export interface ParsedModel {
+  /** Id of the model in the project, to point back to its canvas block. */
+  id: string;
   /** Model name, as written by the user. */
   name: string;
   /** The primary key the generator adds. */
@@ -95,6 +97,8 @@ export interface RelationField {
  * A relation between two models, with the relation field it adds to each side.
  */
 export interface ParsedRelation {
+  /** Id of the relation in the project, to point back to it on the canvas. */
+  id: string;
   /** Cardinality of the relation. */
   kind: RelationKind;
   /** Model on the `from` side, the "one" side of a one-to-many relation. */
@@ -139,6 +143,7 @@ export function parse(project: Project): ProjectModel {
   const modelsById = new Map<string, ParsedModel>();
   const models = project.models.map((model) => {
     const parsed: ParsedModel = {
+      id: model.id,
       name: model.name,
       primaryKey: { name: PRIMARY_KEY_NAME },
       fields: model.fields.map((field) => parseField(model.name, field)),
@@ -160,7 +165,7 @@ export function parse(project: Project): ProjectModel {
   };
   const relations = project.relations.map((relation) =>
     parseRelation(
-      relation.kind,
+      relation,
       findModel(relation, relation.from),
       findModel(relation, relation.to),
     ),
@@ -176,7 +181,7 @@ function parseField(modelName: string, field: Field): ParsedField {
 }
 
 function parseRelation(
-  kind: RelationKind,
+  { id, kind }: Relation,
   from: ParsedModel,
   to: ParsedModel,
 ): ParsedRelation {
@@ -184,7 +189,7 @@ function parseRelation(
   from.relationFields.push(fromField);
   to.relationFields.push(toField);
   if (toField.foreignKey) to.foreignKeys.push(toField.foreignKey);
-  return { kind, from, to, fromField, toField };
+  return { id, kind, from, to, fromField, toField };
 }
 
 /** Fields added to the `from` and `to` sides, foreign key on the `to` side. */

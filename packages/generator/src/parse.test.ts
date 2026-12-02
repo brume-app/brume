@@ -129,6 +129,21 @@ describe('parse', () => {
     expect(project).toEqual(shopProject);
   });
 
+  it('keeps the ids of the models and relations', () => {
+    const { models, relations } = parse(blogProject);
+
+    expect(models.map((model) => model.id)).toEqual([
+      'user',
+      'post',
+      'comment',
+    ]);
+    expect(relations.map((relation) => relation.id)).toEqual([
+      'user-posts',
+      'post-comments',
+      'user-comments',
+    ]);
+  });
+
   it('throws when a relation points to an unknown model', () => {
     const project: Project = {
       ...blogProject,
