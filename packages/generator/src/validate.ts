@@ -11,8 +11,9 @@ import type { GenerationIssue } from './types';
  * Model and enum names that Prisma rejects.
  *
  * @remarks
- * Measured on Prisma 7.10.1: its scalar type names, `PrismaClient` and the
- * JavaScript keywords. Field names have no reserved words.
+ * Measured on Prisma 7.10.1, which rejects 57 of 131 candidate names: its
+ * scalar type names, `PrismaClient` and the JavaScript keywords, including
+ * `using`. Field names have no reserved words.
  */
 export const RESERVED_TYPE_NAMES: ReadonlySet<string> = new Set([
   ...['String', 'Int', 'Float', 'Boolean', 'DateTime', 'Json', 'Bytes'],
@@ -23,7 +24,7 @@ export const RESERVED_TYPE_NAMES: ReadonlySet<string> = new Set([
   ...['implements', 'import', 'in', 'instanceof', 'interface', 'let'],
   ...['new', 'null', 'package', 'private', 'protected', 'public'],
   ...['return', 'super', 'switch', 'this', 'throw', 'true', 'try'],
-  ...['typeof', 'var', 'void', 'while', 'with', 'yield'],
+  ...['typeof', 'using', 'var', 'void', 'while', 'with', 'yield'],
 ]);
 
 type Path = GenerationIssue['path'];

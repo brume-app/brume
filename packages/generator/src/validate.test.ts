@@ -218,7 +218,7 @@ describe('validate model and enum names', () => {
     ]);
   });
 
-  it.each(['String', 'PrismaClient', 'delete'])(
+  it.each(['String', 'PrismaClient', 'delete', 'using'])(
     'reports a model named %s, which Prisma reserves',
     (name) => {
       const project = variant(blogProject, (copy) => {
