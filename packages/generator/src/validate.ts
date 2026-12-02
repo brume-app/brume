@@ -124,7 +124,8 @@ function checkRelations(project: Project) {
   });
 
   const pairs = duplicates(linked, ({ from, to }) =>
-    [from.id, to.id].sort().join(' '),
+    // JSON keeps the boundary between ids, which may contain spaces.
+    JSON.stringify([from.id, to.id].sort()),
   );
   for (const [relation] of pairs) {
     issues.push(

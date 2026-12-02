@@ -137,6 +137,23 @@ describe('validate relations', () => {
     ]);
   });
 
+  it('tells apart pairs of model ids that contain spaces', () => {
+    const project: Project = {
+      version: 1,
+      name: 'Spaces',
+      models: [
+        model('a', 'A'),
+        model('b c', 'Bc'),
+        model('a b', 'Ab'),
+        model('c', 'C'),
+      ],
+      relations: [relation('a-bc', 'a', 'b c'), relation('ab-c', 'a b', 'c')],
+      layout: {},
+    };
+
+    expect(validate(project)).toEqual([]);
+  });
+
   it('reports a second relation between the same models, in either direction', () => {
     const project = variant(blogProject, (copy) => {
       copy.relations.push(relation('post-users', 'post', 'user'));
