@@ -51,8 +51,9 @@ interface LinkedRelation {
  *   models: not supported yet, the format has no relation name to tell them
  *   apart.
  * - An enum with the same value twice.
- * - Two model or generated enum names that are equal ignoring case (`User` and
- *   `user` both give `prisma.user`), or a generated enum named like a model.
+ * - Two model names that are equal ignoring case (`User` and `user` both give
+ *   `prisma.user`), or a generated enum named exactly like a model or another
+ *   enum. Enums get no client delegate, so case alone does not make them clash.
  * - A model or generated enum name that Prisma reserves
  *   ({@link RESERVED_TYPE_NAMES}).
  * - Two fields of a model with the same name, counting the fields `parse`
@@ -190,19 +191,29 @@ function typeNameIssues(project: Project): GenerationIssue[] {
       : `This model is named "${type.name}"`;
 
   return [
-    ...duplicates(types, (type) => type.name.toLowerCase()).map(
+    // Only models clash ignoring case: `User` and `user` both give
+    // `prisma.user`.
+    ...duplicates(models, (type) => type.name.toLowerCase()).map(
       ([type, first]) => {
-        const other = first.enumOf
-          ? `the enum generated for ${first.enumOf}`
-          : `the model ${first.name}`;
         const ignoringCase =
-          type.name === first.name ? '' : ' (names are compared ignoring case)';
+          type.name === first.name
+            ? ''
+            : ' (model names are compared ignoring case)';
         return issue(
           type.path,
-          `${subject(type)}, like ${other}${ignoringCase}`,
+          `${subject(type)}, like the model ${first.name}${ignoringCase}`,
         );
       },
     ),
+    // An enum clashes only with a type of exactly the same name.
+    ...duplicates(types, (type) => type.name)
+      .filter(([type, first]) => Boolean(type.enumOf ?? first.enumOf))
+      .map(([type, first]) => {
+        const other = first.enumOf
+          ? `the enum generated for ${first.enumOf}`
+          : `the model ${first.name}`;
+        return issue(type.path, `${subject(type)}, like ${other}`);
+      }),
     ...types
       .filter((type) => RESERVED_TYPE_NAMES.has(type.name))
       .map((type) =>

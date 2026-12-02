@@ -64,7 +64,7 @@ describe('validate', () => {
       {
         path: ['models', 3, 'name'],
         message:
-          'This model is named "user", like the model User (names are compared ignoring case)',
+          'This model is named "user", like the model User (model names are compared ignoring case)',
       },
       {
         path: ['models', 1, 'fields', 4, 'name'],
@@ -195,7 +195,7 @@ describe('validate model and enum names', () => {
       {
         path: ['models', 3, 'name'],
         message:
-          'This model is named "user", like the model User (names are compared ignoring case)',
+          'This model is named "user", like the model User (model names are compared ignoring case)',
       },
     ]);
   });
@@ -212,6 +212,14 @@ describe('validate model and enum names', () => {
           'The enum generated for User.role would be named "UserRole", like the model UserRole',
       },
     ]);
+  });
+
+  it('compares an enum with a model exactly, since only models clash ignoring case', () => {
+    const project = variant(shopProject, (copy) => {
+      copy.models.push(model('userrole-model', 'Userrole'));
+    });
+
+    expect(validate(project)).toEqual([]);
   });
 
   it('reports two generated enums with the same name', () => {
