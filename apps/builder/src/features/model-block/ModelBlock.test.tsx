@@ -1,15 +1,24 @@
 import { render, screen } from '@testing-library/react';
 import { ReactFlowProvider, type NodeProps } from '@xyflow/react';
 import { describe, expect, it } from 'vitest';
-import { ModelBlock, type ModelField, type ModelNode } from './ModelBlock';
+import type { Field } from '@brume/shared';
+import { ProjectStore } from '../canvas/projectStore';
+import { ProjectStoreContext } from '../canvas/projectStoreContext';
+import { ModelBlock, type ModelNode } from './ModelBlock';
 
-function renderModelBlock(fields: ModelField[] = []) {
+function renderModelBlock(fields: Field[] = []) {
+  const store = new ProjectStore({
+    version: 1,
+    name: 'Test',
+    models: [{ id: 'model-1', name: 'New model', fields }],
+    relations: [],
+    layout: { 'model-1': { x: 0, y: 0 } },
+  });
   const props: NodeProps<ModelNode> = {
     id: 'model-1',
     type: 'model',
     data: {
-      label: 'New model',
-      fields,
+      model: store.getSnapshot().models[0],
     },
     width: 180,
     height: 120,
@@ -25,9 +34,11 @@ function renderModelBlock(fields: ModelField[] = []) {
   };
 
   return render(
-    <ReactFlowProvider>
-      <ModelBlock {...props} />
-    </ReactFlowProvider>,
+    <ProjectStoreContext.Provider value={store}>
+      <ReactFlowProvider>
+        <ModelBlock {...props} />
+      </ReactFlowProvider>
+    </ProjectStoreContext.Provider>,
   );
 }
 

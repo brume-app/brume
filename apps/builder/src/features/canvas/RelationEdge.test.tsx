@@ -9,6 +9,8 @@ import {
 import { describe, expect, it } from 'vitest';
 import { createRelationEdge } from './RelationEdge';
 import { RelationEdge, type RelationEdgeModel } from './RelationEdge';
+import { ProjectStore } from './projectStore';
+import { ProjectStoreContext } from './projectStoreContext';
 
 const relationNodes: Node[] = [
   { id: 'model-1', type: 'default', position: { x: 0, y: 0 }, data: {} },
@@ -91,10 +93,29 @@ describe('createRelationEdge', () => {
 
   it('updates the cardinality through the relation selector', async () => {
     const user = userEvent.setup();
+    const store = new ProjectStore({
+      version: 1,
+      name: 'Test',
+      models: [
+        { id: 'model-1', name: 'One', fields: [] },
+        { id: 'model-2', name: 'Two', fields: [] },
+      ],
+      relations: [
+        {
+          id: 'relation-1',
+          from: 'model-1',
+          to: 'model-2',
+          kind: 'one-to-many',
+        },
+      ],
+      layout: {},
+    });
     render(
-      <ReactFlowProvider>
-        <RelationHarness />
-      </ReactFlowProvider>,
+      <ProjectStoreContext.Provider value={store}>
+        <ReactFlowProvider>
+          <RelationHarness />
+        </ReactFlowProvider>
+      </ProjectStoreContext.Provider>,
     );
 
     const relationType = await screen.findByRole('combobox', {
@@ -102,6 +123,6 @@ describe('createRelationEdge', () => {
     });
     await user.selectOptions(relationType, 'many-to-many');
 
-    expect(relationType).toHaveValue('many-to-many');
+    expect(store.getSnapshot().relations[0].kind).toBe('many-to-many');
   });
 });
