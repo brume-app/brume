@@ -41,7 +41,7 @@ We follow [Conventional Commits](https://www.conventionalcommits.org/): `<type>(
 | `ci`       | CI/CD pipelines                      |
 | `perf`     | Performance improvement              |
 
-Scopes: `canvas`, `generator`, `api`, `shared`, `infra`, `docs`, `adr`, `deps`. A breaking change adds `!` after the scope (`feat(shared)!: rename field types`) and a `BREAKING CHANGE:` footer.
+Scopes: `canvas`, `generator`, `api`, `shared`, `infra`, `website`, `docs`, `adr`, `deps`. A breaking change adds `!` after the scope (`feat(shared)!: rename field types`) and a `BREAKING CHANGE:` footer.
 
 Because pull requests are squash-merged, the **pull request title becomes the commit on `main`**: it must follow the same format. A CI check enforces it.
 
