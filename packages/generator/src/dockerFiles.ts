@@ -1,0 +1,110 @@
+import type { GeneratedFile } from './types';
+
+const DOCKERFILE = `# Build stage: install every dependency, compile TypeScript, then drop the dev dependencies
+FROM node:26.13.1-alpine AS build
+WORKDIR /app
+COPY package.json ./
+RUN npm install
+COPY tsconfig.json ./
+COPY src ./src
+RUN npm run build && npm prune --omit=dev
+
+# Runtime stage: the same production dependencies the code was built with, and the compiled code
+FROM node:26.13.1-alpine
+ENV NODE_ENV=production
+WORKDIR /app
+COPY package.json ./
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+USER node
+EXPOSE 3000
+CMD ["node", "dist/server.js"]
+`;
+
+const DOCKER_COMPOSE = `# Start with: docker compose up --build
+# Values come from .env when it exists, otherwise from the defaults below.
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: \${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD: \${POSTGRES_PASSWORD:-app}
+      POSTGRES_DB: \${POSTGRES_DB:-app}
+    ports:
+      - '127.0.0.1:\${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://\${POSTGRES_USER:-app}:\${POSTGRES_PASSWORD:-app}@postgres:5432/\${POSTGRES_DB:-app}
+      PORT: 3000
+    ports:
+      - '127.0.0.1:\${PORT:-3000}:3000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:3000/health']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres-data:
+`;
+
+const ENV_EXAMPLE = `# Copy this file to .env and adjust the values if needed.
+# docker-compose.yml uses the same values as defaults when .env is missing.
+
+# PostgreSQL started by docker-compose.yml
+POSTGRES_USER=app
+# Use only URL-safe characters in the password (no #, /, ?, @ or :): docker-compose.yml puts it into a connection URL as is.
+POSTGRES_PASSWORD=app
+POSTGRES_DB=app
+POSTGRES_PORT=5432
+
+# Port of the server on this machine
+PORT=3000
+
+# Connection string to run the server outside Docker. Must match the POSTGRES_* values above.
+DATABASE_URL=postgresql://app:app@localhost:5432/app
+`;
+
+const DOCKERIGNORE = `node_modules
+dist
+.env
+`;
+
+const GITIGNORE = `node_modules
+dist
+.env
+`;
+
+/**
+ * Generates the files that run the backend with Docker.
+ *
+ * @remarks
+ * `docker compose up --build` starts PostgreSQL, then the server once the
+ * database is ready. Ports are bound to `127.0.0.1` only. The values in
+ * `.env.example` are the defaults of `docker-compose.yml`, so the project
+ * starts without a `.env` file.
+ *
+ * @returns `Dockerfile`, `docker-compose.yml`, `.env.example`,
+ * `.dockerignore` and `.gitignore`, which keeps `.env` out of the repository.
+ */
+export function dockerFiles(): GeneratedFile[] {
+  return [
+    { path: 'Dockerfile', content: DOCKERFILE },
+    { path: 'docker-compose.yml', content: DOCKER_COMPOSE },
+    { path: '.env.example', content: ENV_EXAMPLE },
+    { path: '.dockerignore', content: DOCKERIGNORE },
+    { path: '.gitignore', content: GITIGNORE },
+  ];
+}
