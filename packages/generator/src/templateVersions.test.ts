@@ -11,9 +11,9 @@ function readRepoFile(path: string): string {
   return readFileSync(new URL(path, REPO_ROOT), 'utf8');
 }
 
-/** The images of the `FROM` lines of a Dockerfile, without the stage names. */
+/** The images of the `FROM` lines of a Dockerfile, without flags or stage names. */
 function baseImages(dockerfile: string): string[] {
-  return [...dockerfile.matchAll(/^FROM\s+(\S+)/gm)].map(
+  return [...dockerfile.matchAll(/^\s*FROM\s+(?:--\S+\s+)*(\S+)/gim)].map(
     ([, image = '']) => image,
   );
 }
@@ -41,10 +41,12 @@ function devDependencies(packageJson: string): Record<string, string> {
 // when it bumps a repo version and the template keeps the old one.
 describe('template versions', () => {
   it('uses the Node image of the root Dockerfile in the generated Dockerfile', () => {
-    const [repoImage] = baseImages(readRepoFile('Dockerfile'));
+    const repoImage = baseImages(readRepoFile('Dockerfile')).find((image) =>
+      image.startsWith('node:'),
+    );
     const generatedImages = baseImages(generatedFile('Dockerfile'));
 
-    expect(repoImage).toBeDefined();
+    expect(repoImage, 'No node: image in the root Dockerfile').toBeDefined();
     expect(generatedImages.length).toBeGreaterThan(0);
     for (const image of generatedImages) {
       expect(
@@ -57,6 +59,7 @@ describe('template versions', () => {
   it.each([
     ['typescript', 'package.json'],
     ['@types/node', 'apps/api/package.json'],
+    ['@types/node', 'packages/generator/package.json'],
   ])(
     'uses the %s version of %s in the generated package.json',
     (name, repoPackageJson) => {
@@ -65,7 +68,10 @@ describe('template versions', () => {
         name
       ];
 
-      expect(repoVersion).toBeDefined();
+      expect(
+        repoVersion,
+        `No ${name} in the devDependencies of ${repoPackageJson}`,
+      ).toBeDefined();
       expect(
         generatedVersion,
         `Update ${name} in packages/generator/src/serverFiles.ts to match ${repoPackageJson}`,
