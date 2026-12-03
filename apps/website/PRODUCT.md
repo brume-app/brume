@@ -40,7 +40,7 @@ Visitors arrive from the GitHub repo, school (Epitech) presentations and links s
 ## Brand Commitments
 
 - Name: Brume.
-- Visual identity is fixed by the Design System artifact "Brume" and the approved "Vitrine" comp on the board "Brume — planche de directions": Friedrich paintings full-bleed, thin 1px white line nodes and connectors, Geist and Geist Mono, square corners, palette sampled from the Wanderer painting, no blur.
+- Visual identity is fixed by the Brume brand charter (v1, December 2026) and the approved landing page mockup: Friedrich paintings full-bleed, thin 1px white line nodes and connectors, Geist and Geist Mono, square corners, palette sampled from the Wanderer painting, no blur.
 - Voice: short sentences, technical, few words. Exact button verbs. Code names in code font. No superlatives, no exclamation marks, no emoji, no comma lists ending on a comma.
 - Copy: neutral placeholders until the team writes the real text. Do not write marketing copy.
 
