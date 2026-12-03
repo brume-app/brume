@@ -17,6 +17,10 @@ area:shared:
   - changed-files:
       - any-glob-to-any-file: packages/shared/**
 
+area:website:
+  - changed-files:
+      - any-glob-to-any-file: apps/website/**
+
 # Root config and community files. pnpm-lock.yaml is left out so adding a
 # dependency to one package does not tag infra; README.md and docs/ are left
 # out because they mostly describe the product.
