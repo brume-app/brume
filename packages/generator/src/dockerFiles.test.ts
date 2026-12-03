@@ -107,6 +107,16 @@ describe('dockerFiles', () => {
     );
   });
 
+  it('forwards SIGTERM to the app and waits for db push before checking its health', () => {
+    const app =
+      contentOf('docker-compose.yml')
+        .split(/^ {2}app:$/m)
+        .at(-1) ?? '';
+
+    expect(app).toContain('init: true');
+    expect(app).toContain('start_period: 30s');
+  });
+
   it('checks PostgreSQL over TCP, so it is healthy only once it really started', () => {
     expect(contentOf('docker-compose.yml')).toContain(
       'pg_isready -h 127.0.0.1',

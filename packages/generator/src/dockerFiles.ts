@@ -21,6 +21,8 @@ COPY --from=build /app/dist ./dist
 USER node
 EXPOSE 3000
 # Create or update the tables from the Prisma schema, then start the server.
+# If a schema change would lose data (a removed field, a new required field on a table with rows),
+# db push stops and the server does not start: reset the database with docker compose down -v.
 # exec hands the process over to node, so it gets the SIGTERM of docker compose stop.
 CMD ["sh", "-c", "node_modules/.bin/prisma db push && exec node dist/server.js"]
 `;
@@ -46,6 +48,8 @@ services:
 
   app:
     build: .
+    # Forwards SIGTERM even while prisma db push runs, before the server starts
+    init: true
     environment:
       DATABASE_URL: postgresql://\${POSTGRES_USER:-app}:\${POSTGRES_PASSWORD:-app}@postgres:5432/\${POSTGRES_DB:-app}
       PORT: 3000
@@ -59,6 +63,8 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+      # prisma db push runs before the server listens
+      start_period: 30s
 
 volumes:
   postgres-data:
