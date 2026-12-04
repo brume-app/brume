@@ -64,10 +64,6 @@
   box-sizing: border-box;
 }
 
-html {
-  scroll-behavior: smooth;
-}
-
 body {
   margin: 0;
   font-family: var(--sans);
@@ -730,6 +726,10 @@ pre {
 /* Motion: the drawing draws itself once, the cursor drifts */
 
 @media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+
   .wires path {
     stroke-dasharray: 400;
     stroke-dashoffset: 0;
