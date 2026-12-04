@@ -59,10 +59,14 @@ interface LinkedRelation {
  *   ({@link RESERVED_TYPE_NAMES}).
  * - Two fields of a model with the same name, counting the fields `parse`
  *   adds: the primary key `id`, the foreign keys and the relation fields.
- * - A generated foreign key or enum name longer than 63 characters:
- *   PostgreSQL would shorten it, and two shortened names could clash.
- * - Two many-to-many relations whose join tables would get the same name:
- *   Prisma names them `_<A>To<B>` and shortens the name to 63 characters.
+ * - A generated enum name longer than 63 characters, or a name Prisma derives
+ *   for a constraint, an index or a join table that would be: `<Model>_pkey`,
+ *   `<Model>_<field>_key`, `<Model>_<key>_fkey`, `<Model>_<key>_idx`,
+ *   `_<A>To<B>` and its `_AB_pkey`, `_B_index` and `_A_fkey`. Prisma and
+ *   PostgreSQL would cut it, and two cut names can clash.
+ * - Two of those names that are the same where PostgreSQL needs them unique:
+ *   `A_b_c_key` is both the unique key of field `c` of `A_b` and of field
+ *   `b_c` of `A`.
  *
  * @returns Every issue found, or an empty array if the project is valid.
  */
@@ -74,7 +78,7 @@ export function validate(project: Project): GenerationIssue[] {
     ...duplicateEnumValues(project),
     ...typeNameIssues(project),
     ...fieldNameIssues(project, linked),
-    ...joinTableIssues(linked),
+    ...derivedNameIssues(project, linked),
   ];
 }
 
@@ -286,40 +290,117 @@ function fieldNameIssues(
           `${model.name} would have two fields named "${field.name}": ${describeField(field, 'this')} and ${describeField(first, 'other')}`,
         ),
     );
-    const tooLongKeys = fields
-      .filter(
-        (field) =>
-          field.origin === 'foreign key' &&
-          field.name.length > projectLimits.identifierLength,
-      )
-      .map((field) =>
-        issue(
-          field.path,
-          `The foreign key "${field.name}" this relation adds to ${model.name} is ${tooLong(field.name)}`,
-        ),
-      );
-    return [...clashes, ...tooLongKeys];
+    return clashes;
   });
 }
 
-function joinTableIssues(linked: LinkedRelation[]): GenerationIssue[] {
-  // Prisma sorts the two model names by code point, like `sort()` does for
-  // identifiers, and cuts the table name to the length PostgreSQL allows.
-  const tables = linked
-    .filter((relation) => relation.kind === 'many-to-many')
-    .map((relation) => ({
-      relation,
-      name: `_${[relation.from.name, relation.to.name].sort().join('To')}`.slice(
-        0,
-        projectLimits.identifierLength,
-      ),
-    }));
-  return duplicates(tables, (table) => table.name).map(([table, first]) =>
-    issue(
-      ['relations', table.relation.index],
-      `This relation and the relation ${first.relation.from.name} → ${first.relation.to.name} would share the join table "${table.name}": Prisma shortens join table names to the ${projectLimits.identifierLength} characters PostgreSQL allows`,
-    ),
+/** A name Prisma derives for a constraint, an index or a join table. */
+interface DerivedName {
+  name: string;
+  /** The item to change, and how the message names it. */
+  path: Path;
+  kind: string;
+  owner: { self: string; other: string };
+  /** Whether PostgreSQL needs it unique across the schema (tables, indexes). */
+  global: boolean;
+}
+
+/** Every name Prisma derives, with Prisma's default naming (measured). */
+function derivedNames(
+  project: Project,
+  linked: LinkedRelation[],
+): DerivedName[] {
+  const names: DerivedName[] = [];
+  project.models.forEach((model, m) => {
+    names.push({
+      name: `${model.name}_pkey`,
+      path: ['models', m, 'name'],
+      kind: 'primary key',
+      owner: { self: 'this model', other: `the model ${model.name}` },
+      global: true,
+    });
+    model.fields.forEach((field, f) => {
+      if (!field.unique) return;
+      names.push({
+        name: `${model.name}_${field.name}_key`,
+        path: ['models', m, 'fields', f, 'name'],
+        kind: 'unique key',
+        owner: {
+          self: 'this field',
+          other: `the field ${model.name}.${field.name}`,
+        },
+        global: true,
+      });
+    });
+  });
+  for (const relation of linked) {
+    const { from, to, index, kind } = relation;
+    const at = (name: string, what: string, global: boolean): DerivedName => ({
+      name,
+      path: ['relations', index],
+      kind: what,
+      owner: {
+        self: 'this relation',
+        other: `the relation ${from.name} → ${to.name}`,
+      },
+      global,
+    });
+    const { foreignKey } = relationNames(kind, from.name, to.name);
+    if (foreignKey) {
+      const prefix = `${to.name}_${foreignKey}`;
+      names.push(at(`${prefix}_fkey`, 'foreign key constraint', false));
+      names.push(
+        kind === 'one-to-one'
+          ? at(`${prefix}_key`, 'unique key', true)
+          : at(`${prefix}_idx`, 'index', true),
+      );
+    } else {
+      // Prisma sorts the model names by code point, like `sort()` does here.
+      const table = `_${[from.name, to.name].sort().join('To')}`;
+      names.push(
+        at(table, 'join table', true),
+        at(`${table}_AB_pkey`, 'join table primary key', true),
+        at(`${table}_B_index`, 'join table index', true),
+        at(`${table}_A_fkey`, 'join table foreign key constraint', false),
+        at(`${table}_B_fkey`, 'join table foreign key constraint', false),
+      );
+    }
+  }
+  return names;
+}
+
+function derivedNameIssues(
+  project: Project,
+  linked: LinkedRelation[],
+): GenerationIssue[] {
+  const names = derivedNames(project, linked);
+  const limit = projectLimits.identifierLength;
+  // One issue per item: its longest names come first in `derivedNames`.
+  const reported = new Set<string>();
+  const tooLongNames = names.filter((derived) => {
+    const item = JSON.stringify(derived.path);
+    if (derived.name.length <= limit || reported.has(item)) return false;
+    reported.add(item);
+    return true;
+  });
+  const clashes = duplicates(
+    names.filter((derived) => derived.global && derived.name.length <= limit),
+    (derived) => derived.name,
   );
+  return [
+    ...tooLongNames.map((derived) =>
+      issue(
+        derived.path,
+        `Prisma would name the ${derived.kind} of ${derived.owner.self} "${derived.name}", ${tooLong(derived.name)}`,
+      ),
+    ),
+    ...clashes.map(([derived, first]) =>
+      issue(
+        derived.path,
+        `Prisma would name the ${derived.kind} of ${derived.owner.self} "${derived.name}", like the ${first.kind} of ${first.owner.other}`,
+      ),
+    ),
+  ];
 }
 
 function describeField(field: FieldName, which: 'this' | 'other'): string {

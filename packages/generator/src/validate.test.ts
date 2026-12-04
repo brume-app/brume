@@ -356,9 +356,75 @@ describe('validate field names', () => {
       },
     ]);
   });
+});
 
-  it('reports two many-to-many relations whose join tables get the same shortened name', () => {
-    const modelName = `L${'o'.repeat(59)}`;
+describe('validate the names Prisma derives', () => {
+  const long = (length: number) => `L${'o'.repeat(length - 1)}`;
+  const tooLong = (name: string) =>
+    `${name.length} characters long, over the 63 PostgreSQL allows`;
+
+  it('accepts a model name of 58 characters, whose primary key fits', () => {
+    const project = variant(blogProject, (copy) => {
+      copy.models.push(model('long', long(58)));
+    });
+
+    expect(validate(project)).toEqual([]);
+  });
+
+  it('reports a model name whose primary key is longer than PostgreSQL allows', () => {
+    const name = `${long(59)}_pkey`;
+    const project = variant(blogProject, (copy) => {
+      copy.models.push(model('long', long(59)));
+    });
+
+    expect(validate(project)).toEqual([
+      {
+        path: ['models', 3, 'name'],
+        message: `Prisma would name the primary key of this model "${name}", ${tooLong(name)}`,
+      },
+    ]);
+  });
+
+  it('reports a unique field whose unique key is longer than PostgreSQL allows', () => {
+    const fieldName = `e${'m'.repeat(54)}`;
+    const name = `User_${fieldName}_key`;
+    const project = variant(blogProject, (copy) => {
+      copy.models[0].fields.push({
+        ...stringField('user-long', fieldName),
+        unique: true,
+      } as Field);
+    });
+
+    expect(validate(project)).toEqual([
+      {
+        path: ['models', 0, 'fields', 2, 'name'],
+        message: `Prisma would name the unique key of this field "${name}", ${tooLong(name)}`,
+      },
+    ]);
+  });
+
+  it('reports a relation whose foreign key constraint is longer than PostgreSQL allows', () => {
+    const modelName = long(53);
+    const name = `Post_l${'o'.repeat(52)}Id_fkey`;
+    const project = variant(blogProject, (copy) => {
+      copy.models.push(model('long', modelName));
+      copy.relations.push(relation('long-posts', 'long', 'post'));
+    });
+
+    expect(validate(project)).toEqual([
+      {
+        path: ['relations', 3],
+        message: `Prisma would name the foreign key constraint of this relation "${name}", ${tooLong(name)}`,
+      },
+    ]);
+  });
+
+  it('reports many-to-many relations whose join table constraints are longer than PostgreSQL allows', () => {
+    // Two distinct join tables that Prisma would cut to the same constraint
+    // names (measured on 7.10.1: `prisma validate` passes, the migration fails).
+    const modelName = long(50);
+    const tag = `_${modelName}ToTag_AB_pkey`;
+    const topic = `_${modelName}ToTopic_AB_pkey`;
     const project = variant(blogProject, (copy) => {
       copy.models.push(
         model('long', modelName),
@@ -370,28 +436,36 @@ describe('validate field names', () => {
         relation('long-topics', 'long', 'topic', 'many-to-many'),
       );
     });
-    const table = `_${modelName}To`;
-
-    expect(validate(project)).toEqual([
-      {
-        path: ['relations', 4],
-        message: `This relation and the relation ${modelName} → Tag would share the join table "${table}": Prisma shortens join table names to the 63 characters PostgreSQL allows`,
-      },
-    ]);
-  });
-
-  it('reports a generated foreign key longer than PostgreSQL allows', () => {
-    const modelName = `L${'o'.repeat(61)}`;
-    const project = variant(blogProject, (copy) => {
-      copy.models.push(model('long', modelName));
-      copy.relations.push(relation('long-posts', 'long', 'post'));
-    });
-    const foreignKey = `l${'o'.repeat(61)}Id`;
 
     expect(validate(project)).toEqual([
       {
         path: ['relations', 3],
-        message: `The foreign key "${foreignKey}" this relation adds to Post is 64 characters long, over the 63 PostgreSQL allows`,
+        message: `Prisma would name the join table primary key of this relation "${tag}", ${tooLong(tag)}`,
+      },
+      {
+        path: ['relations', 4],
+        message: `Prisma would name the join table primary key of this relation "${topic}", ${tooLong(topic)}`,
+      },
+    ]);
+  });
+
+  it('reports two unique keys that get the same name', () => {
+    const project = variant(blogProject, (copy) => {
+      copy.models.push(
+        model('a-b', 'A_b', [
+          { ...stringField('a-b-c', 'c'), unique: true } as Field,
+        ]),
+        model('a', 'A', [
+          { ...stringField('a-b_c', 'b_c'), unique: true } as Field,
+        ]),
+      );
+    });
+
+    expect(validate(project)).toEqual([
+      {
+        path: ['models', 4, 'fields', 0, 'name'],
+        message:
+          'Prisma would name the unique key of this field "A_b_c_key", like the unique key of the field A_b.c',
       },
     ]);
   });
