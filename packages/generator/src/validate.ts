@@ -11,13 +11,14 @@ import type { GenerationIssue } from './types';
  * Model and enum names that Prisma rejects.
  *
  * @remarks
- * Measured on Prisma 7.10.1, which rejects 57 of 131 candidate names: its
- * scalar type names, `PrismaClient` and the JavaScript keywords, including
- * `using`. Field names have no reserved words.
+ * Measured on Prisma 7.10.1: `prisma validate` rejects 57 of 131 candidate
+ * names (its scalar type names, `PrismaClient` and the JavaScript keywords,
+ * including `using`), and `prisma generate` also refuses `Prisma`, the name of
+ * its client namespace. Field names have no reserved words.
  */
 export const RESERVED_TYPE_NAMES: ReadonlySet<string> = new Set([
   ...['String', 'Int', 'Float', 'Boolean', 'DateTime', 'Json', 'Bytes'],
-  ...['Decimal', 'BigInt', 'PrismaClient'],
+  ...['Decimal', 'BigInt', 'Prisma', 'PrismaClient'],
   ...['async', 'await', 'break', 'case', 'catch', 'class', 'const'],
   ...['continue', 'debugger', 'default', 'delete', 'do', 'else', 'enum'],
   ...['export', 'extends', 'false', 'finally', 'for', 'function', 'if'],

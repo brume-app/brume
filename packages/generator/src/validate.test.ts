@@ -243,7 +243,7 @@ describe('validate model and enum names', () => {
     ]);
   });
 
-  it.each(['String', 'PrismaClient', 'delete', 'using'])(
+  it.each(['String', 'PrismaClient', 'delete', 'using', 'Prisma'])(
     'reports a model named %s, which Prisma reserves',
     (name) => {
       const project = variant(blogProject, (copy) => {
@@ -258,6 +258,14 @@ describe('validate model and enum names', () => {
       ]);
     },
   );
+
+  it('accepts a model named Date, which Prisma generates and compiles', () => {
+    const project = variant(blogProject, (copy) => {
+      copy.models[2].name = 'Date';
+    });
+
+    expect(validate(project)).toEqual([]);
+  });
 
   it('reports a generated enum with a name Prisma reserves', () => {
     const project = variant(blogProject, (copy) => {
