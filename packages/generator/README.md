@@ -122,7 +122,7 @@ The TSDoc of `validate` is the full list.
 
 ### `prisma/schema.prisma`
 
-- The `prisma-client` generator writes the client to `src/generated/prisma`, and the datasource is PostgreSQL ([ADR-003](../../docs/adr/003-postgresql-jsonb.md)). The database URL is in `prisma.config.ts`, as Prisma 7 requires.
+- The `prisma-client` generator writes an ESM client to `src/generated/prisma`, with `.js` import extensions like `apps/api`, and the datasource is PostgreSQL ([ADR-003](../../docs/adr/003-postgresql-jsonb.md)). The database URL is in `prisma.config.ts`, as Prisma 7 requires.
 - Each model starts with `id String @id @default(uuid(7)) @db.Uuid`, then the user's fields in project order, then the relation fields. A relation field that stores a key is followed by that key.
 - Enums come after all the models.
 - The layout is exactly what `prisma format` writes.
@@ -156,8 +156,8 @@ It points Prisma to the schema and the migrations, and reads `DATABASE_URL`. It 
 
 ### Server and Docker files
 
-- `package.json`, `tsconfig.json` and `src/server.ts`: a minimal Express 5 server ([ADR-010](../../docs/adr/010-generated-backend-framework.md)) that answers `GET /health`, listens on `PORT` and stops cleanly on `SIGTERM`. The routes of the project come with #115.
-- `Dockerfile`, `docker-compose.yml`, `.env.example`, `.dockerignore` and `.gitignore`: `docker compose up --build` starts PostgreSQL, then the server once the database is ready, with the ports bound to `127.0.0.1`. The values of `.env.example` are the defaults of `docker-compose.yml`, so the project starts without a `.env` file. Creating the tables from the Prisma schema at startup comes with #164.
+- `package.json`, `tsconfig.json` and `src/server.ts`: a minimal Express 5 server ([ADR-010](../../docs/adr/010-generated-backend-framework.md)) that answers `GET /health`, listens on `PORT` and stops cleanly on `SIGTERM`. The routes of the project come with #115. `package.json` depends on `prisma` and `@prisma/client` at the version of `apps/api`; `prisma` is not a dev dependency because the container runs it at startup.
+- `Dockerfile`, `docker-compose.yml`, `.env.example`, `.dockerignore` and `.gitignore`: `docker compose up --build` starts PostgreSQL, then the server once the database is ready, with the ports bound to `127.0.0.1`. The values of `.env.example` are the defaults of `docker-compose.yml`, so the project starts without a `.env` file. The image runs `prisma generate` when it is built, and the container runs `prisma db push` before the server starts, so the tables of the schema exist. When a new export would lose data, `db push` stops and the server does not start: reset with `docker compose down -v` (#182 decides on migrations). `.gitignore` and `.dockerignore` keep `src/generated` out.
 
 ## Adding an output step
 
