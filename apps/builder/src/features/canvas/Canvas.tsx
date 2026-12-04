@@ -5,13 +5,15 @@ import {
   Panel,
   ReactFlow,
   ReactFlowProvider,
+  useEdgesState,
+  useNodesState,
   useReactFlow,
   type NodeChangeset,
   type EdgeChangeset,
   type XYPosition,
   type Connection,
 } from '@xyflow/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import '@xyflow/react/dist/style.css';
 import { ModelBlock, type ModelNode } from '../model-block/ModelBlock';
 import { BLOCK_DRAG_TYPE, BlockPalette } from './BlockPalette';
@@ -35,25 +37,59 @@ function CanvasContent() {
   const store = useProjectStore();
   const project = useProjectSnapshot(store);
   const { screenToFlowPosition } = useReactFlow<ModelNode>();
-  const nodes: ModelNode[] = project.models.map((model) => ({
-    id: model.id,
-    type: 'model',
-    position: project.layout[model.id] ?? { x: 80, y: 80 },
-    data: { model },
-  }));
-  const edges: RelationEdgeModel[] = project.relations
-    .filter(
-      (relation) =>
-        project.models.some((model) => model.id === relation.from) &&
-        project.models.some((model) => model.id === relation.to),
-    )
-    .map((relation) => ({
-      id: relation.id,
-      source: relation.from,
-      target: relation.to,
-      type: 'relation',
-      data: { kind: relation.kind },
-    }));
+  const projectNodes = useMemo<ModelNode[]>(
+    () =>
+      project.models.map((model) => ({
+        id: model.id,
+        type: 'model',
+        position: project.layout[model.id] ?? { x: 80, y: 80 },
+        data: { model },
+      })),
+    [project],
+  );
+  const projectEdges = useMemo<RelationEdgeModel[]>(
+    () =>
+      project.relations
+        .filter(
+          (relation) =>
+            project.models.some((model) => model.id === relation.from) &&
+            project.models.some((model) => model.id === relation.to),
+        )
+        .map((relation) => ({
+          id: relation.id,
+          source: relation.from,
+          target: relation.to,
+          type: 'relation',
+          data: { kind: relation.kind },
+        })),
+    [project],
+  );
+  const [nodes, setNodes] = useNodesState<ModelNode>(projectNodes);
+  const [edges, setEdges] = useEdgesState<RelationEdgeModel>(projectEdges);
+
+  useEffect(() => {
+    setNodes((currentNodes) => {
+      const currentById = new Map(currentNodes.map((node) => [node.id, node]));
+      return projectNodes.map((node) => {
+        const current = currentById.get(node.id);
+        return current
+          ? { ...current, ...node, selected: current.selected }
+          : node;
+      });
+    });
+  }, [projectNodes, setNodes]);
+
+  useEffect(() => {
+    setEdges((currentEdges) => {
+      const currentById = new Map(currentEdges.map((edge) => [edge.id, edge]));
+      return projectEdges.map((edge) => {
+        const current = currentById.get(edge.id);
+        return current
+          ? { ...current, ...edge, selected: current.selected }
+          : edge;
+      });
+    });
+  }, [projectEdges, setEdges]);
 
   function handleConnect(connection: Connection) {
     const newEdge = createRelationEdge(connection, edges);
@@ -107,12 +143,14 @@ function CanvasContent() {
   }
 
   function handleNodesChange(changes: NodeChangeset<ModelNode>) {
+    setNodes((currentNodes) => changes.applyTo(currentNodes));
     for (const change of changes.toArray()) {
       if (change.type === 'remove') store.deleteModel(change.id);
     }
   }
 
   function handleEdgesChange(changes: EdgeChangeset<RelationEdgeModel>) {
+    setEdges((currentEdges) => changes.applyTo(currentEdges));
     for (const change of changes.toArray()) {
       if (change.type === 'remove') store.deleteRelation(change.id);
     }
@@ -124,11 +162,7 @@ function CanvasContent() {
     draggedNodes: ModelNode[],
   ) {
     store.updateLayouts(
-      Object.fromEntries(
-        draggedNodes
-          .filter((node) => node.dragging)
-          .map((node) => [node.id, node.position]),
-      ),
+      Object.fromEntries(draggedNodes.map((node) => [node.id, node.position])),
     );
   }
 
@@ -206,7 +240,12 @@ function CanvasContent() {
         <Panel position="bottom-left">
           <div
             aria-label="Keyboard shortcuts"
-            style={{ padding: '8px', background: 'white', fontSize: '12px' }}
+            style={{
+              padding: '8px',
+              marginLeft: '54px',
+              background: 'white',
+              fontSize: '12px',
+            }}
           >
             <strong>Shortcuts</strong>
             <div>Undo: Ctrl/Cmd+Z</div>
