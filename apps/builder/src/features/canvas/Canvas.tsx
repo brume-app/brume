@@ -107,7 +107,8 @@ function CanvasContent() {
  * fills its container and renders nothing if that container has no
  * height.
  *
- * Nodes live in local state only and are lost when the component unmounts.
+ * Nodes and edges live in local state only and are lost when the component
+ * unmounts.
  */
 export function Canvas() {
   return (
