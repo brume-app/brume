@@ -80,6 +80,13 @@ describe('export of blogProject, started with docker compose', () => {
     }
   }
 
+  /**
+   * The command that stops the stack and removes what it created. It names
+   * the compose file, so a `COMPOSE_FILE` set on this machine cannot change it.
+   */
+  const stopCommand = () =>
+    `cd ${folder} && docker compose -f docker-compose.yml --project-name ${projectName} down --volumes --rmi local`;
+
   beforeAll(async () => {
     const result = await generate(blogProject);
     if (!result.ok) {
@@ -122,7 +129,7 @@ describe('export of blogProject, started with docker compose', () => {
           `Stack left running: ${projectName}`,
           `Folder: ${folder}`,
           app ? `App: http://${app}` : 'App: not running',
-          `Stop it: cd ${folder} && docker compose --project-name ${projectName} down --volumes --rmi local`,
+          `Stop it: ${stopCommand()}`,
         ].join('\n'),
       );
       return;
