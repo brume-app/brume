@@ -2,7 +2,7 @@
 
 Brume is a visual backend builder. Design your data model on a canvas (models, fields, relations), then export a ready-to-run backend project.
 
-> **Status:** early development. The builder includes a local canvas demo; project persistence and generator validation are in progress.
+> **Status:** early development. The builder includes a local canvas demo with generator validation; project persistence is in progress.
 
 ## Prerequisites
 
