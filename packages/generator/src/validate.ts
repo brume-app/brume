@@ -363,7 +363,11 @@ interface DerivedName {
   global: boolean;
 }
 
-/** Every name Prisma derives, with Prisma's default naming (measured). */
+/**
+ * Every name Prisma derives, with Prisma's default naming (measured). The
+ * longest names of an item come first, so the issue `derivedNameIssues`
+ * reports for a name that is too long gives the whole cut the item needs.
+ */
 function derivedNames(
   project: Project,
   linked: LinkedRelation[],
@@ -421,11 +425,11 @@ function derivedNames(
       // Prisma sorts the model names by code point, like `sort()` does here.
       const table = `_${[from.name, to.name].sort().join('To')}`;
       names.push(
-        at(table, 'join table', true),
         at(`${table}_AB_pkey`, 'join table primary key', true),
         at(`${table}_B_index`, 'join table index', true),
         at(`${table}_A_fkey`, 'join table foreign key constraint', false),
         at(`${table}_B_fkey`, 'join table foreign key constraint', false),
+        at(table, 'join table', true),
       );
     }
   }

@@ -567,6 +567,24 @@ describe('validate the names Prisma derives', () => {
     ]);
   });
 
+  it('reports a join table whose own name is too long with its longest name', () => {
+    // `_<model>ToTag` is 64 characters, its primary key 72: the issue gives
+    // the whole cut, not only the 1 character the join table needs.
+    const modelName = long(58);
+    const name = `_${modelName}ToTag_AB_pkey`;
+    const project = variant(blogProject, (copy) => {
+      copy.models.push(model('long', modelName), model('tag', 'Tag'));
+      copy.relations.push(relation('long-tags', 'long', 'tag', 'many-to-many'));
+    });
+
+    expect(validate(project)).toEqual([
+      {
+        path: ['relations', 3],
+        message: `Prisma would name the join table primary key of this relation "${name}", ${tooLong(name)}`,
+      },
+    ]);
+  });
+
   it.each([
     ['User_pkey', 'the primary key of the model User'],
     ['User_email_key', 'the unique key of the field User.email'],
