@@ -1,3 +1,4 @@
+import { ciFiles } from './ciFiles';
 import { dockerFiles } from './dockerFiles';
 import type { ProjectModel } from './parse';
 import { PRISMA_CONFIG } from './prismaConfig';
@@ -11,8 +12,8 @@ import type { GeneratedFile } from './types';
  * @remarks
  * For now: the Prisma schema (`prisma/schema.prisma`) and the Prisma config
  * that points it to the database (`prisma.config.ts`), a minimal Express 5
- * server, and the files that run it with Docker. Files are sorted by path, so
- * the same project always gives the same list.
+ * server, the files that run it with Docker, and its CI workflow. Files are
+ * sorted by path, so the same project always gives the same list.
  */
 export function generateFiles(model: ProjectModel): GeneratedFile[] {
   const files: GeneratedFile[] = [
@@ -20,6 +21,7 @@ export function generateFiles(model: ProjectModel): GeneratedFile[] {
     { path: 'prisma.config.ts', content: PRISMA_CONFIG },
     ...serverFiles(model.name),
     ...dockerFiles(),
+    ...ciFiles(),
   ];
   return files.sort((a, b) => (a.path < b.path ? -1 : 1));
 }
