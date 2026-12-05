@@ -60,7 +60,7 @@ erDiagram
   }
 ```
 
-- **`layout`** maps a model id to the position of its block. Only the canvas reads it: the generator ignores it.
+- **`layout`** maps a model id to the position of its block. Only the canvas reads it: the generator ignores it, and nothing checks that each key is the id of a model.
 - **`version`** is raised on every breaking change, so saved projects can be migrated.
 - **Names** of models, fields and enum values are identifiers: a letter, then letters, digits and underscores, up to 63 characters, so the generator uses them as is.
 - **Limits**, in `projectLimits`: 200 models, 200 fields per model, 500 relations, 100 enum values.

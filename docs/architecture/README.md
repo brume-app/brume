@@ -74,12 +74,12 @@ Today the user draws on the canvas and the API saves projects, but the builder d
 
 The generator writes a backend that belongs to the user ([ADR-010](../adr/010-generated-backend-framework.md)). The [generator README](../../packages/generator/README.md#generated-files) describes each file.
 
-| Files                                                                             | Role                                                                                      |
-| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `prisma/schema.prisma`, `prisma.config.ts`                                        | The database layer, from the models and relations of the project                          |
-| `package.json`, `tsconfig.json`, `src/server.ts`                                  | An Express 5 server that answers `GET /health`                                            |
-| `Dockerfile`, `docker-compose.yml`, `.env.example`, `.dockerignore`, `.gitignore` | `docker compose up --build` starts PostgreSQL, creates the tables, then starts the server |
-| `.github/workflows/ci.yml`                                                        | GitHub Actions: builds the code, then starts the stack and checks `GET /health`           |
+| Files                                                                             | Role                                                                                        |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `prisma/schema.prisma`, `prisma.config.ts`                                        | The database layer, from the models and relations of the project                            |
+| `package.json`, `tsconfig.json`, `src/server.ts`                                  | An Express 5 server that answers `GET /health`                                              |
+| `Dockerfile`, `docker-compose.yml`, `.env.example`, `.dockerignore`, `.gitignore` | `docker compose up --build` starts PostgreSQL, creates the tables, then starts the server   |
+| `.github/workflows/ci.yml`                                                        | GitHub Actions: builds the code and, in parallel, starts the stack and checks `GET /health` |
 
 ```mermaid
 flowchart LR
