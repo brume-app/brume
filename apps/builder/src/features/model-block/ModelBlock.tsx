@@ -1,34 +1,15 @@
+import type { Field, FieldType, Model } from '@brume/shared';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
-import { useReactFlow } from '@xyflow/react';
+import { useProjectStore } from '../canvas/projectStoreContext';
 
-/** Supported field types for model fields. */
-export const FIELD_TYPES = [
+export const FIELD_TYPES: FieldType[] = [
   'string',
   'number',
   'boolean',
   'date',
   'json',
   'enum',
-] as const;
-
-/** A field type supported by the model editor. */
-export type FieldType = (typeof FIELD_TYPES)[number];
-
-/**
- * A single field defined inside a model.
- *
- * @remarks
- * The field shape matches the canvas editor contract until the shared exchange
- * format is finalized by the generator work.
- */
-export type ModelField = {
-  id: string;
-  name: string;
-  type: FieldType;
-  required: boolean;
-  unique: boolean;
-  defaultValue: string;
-};
+];
 
 /**
  * Data carried by a model node in the canvas.
@@ -38,8 +19,7 @@ export type ModelField = {
  * structure we will eventually align with the shared generator contract.
  */
 export type ModelNodeData = {
-  label: string;
-  fields: ModelField[];
+  model: Model;
 };
 
 /**
@@ -55,18 +35,15 @@ export type ModelNode = Node<ModelNodeData, 'model'>;
 /**
  * Creates a model field with the editor defaults and optional overrides.
  */
-export function createField(
-  overrides: Partial<Omit<ModelField, 'id'>> = {},
-): ModelField {
+export function createField(overrides: Partial<Omit<Field, 'id'>> = {}): Field {
   return {
     id: crypto.randomUUID(),
     name: 'newField',
     type: 'string',
     required: false,
     unique: false,
-    defaultValue: '',
     ...overrides,
-  };
+  } as Field;
 }
 
 /**
@@ -77,31 +54,50 @@ export function createField(
  * remove and configure the fields that the generator will later consume.
  */
 export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
-  const { updateNodeData } = useReactFlow<ModelNode>();
-  const fields = data.fields;
-
-  function updateFields(update: (currentFields: ModelField[]) => ModelField[]) {
-    updateNodeData(id, (node) => ({
-      fields: update(node.data.fields),
-    }));
-  }
-
-  function updateField(fieldId: string, changes: Partial<ModelField>) {
-    updateFields((currentFields) =>
-      currentFields.map((field) =>
-        field.id === fieldId ? { ...field, ...changes } : field,
-      ),
-    );
-  }
+  const store = useProjectStore();
+  const fields = data.model.fields;
 
   function addField() {
-    updateFields((currentFields) => [...currentFields, createField()]);
+    store.addField(id, createField());
   }
 
   function removeField(fieldId: string) {
-    updateFields((currentFields) =>
-      currentFields.filter((field) => field.id !== fieldId),
-    );
+    store.removeField(id, fieldId);
+  }
+
+  function updateField(fieldId: string, changes: Partial<Field>) {
+    store.updateField(id, fieldId, changes);
+  }
+
+  function defaultValueText(field: Field) {
+    return 'defaultValue' in field && field.defaultValue !== undefined
+      ? String(field.defaultValue)
+      : '';
+  }
+
+  function updateDefaultValue(field: Field, value: string) {
+    if (field.type === 'number') {
+      const parsed = value === '' ? undefined : Number(value);
+      updateField(field.id, { defaultValue: parsed } as Partial<Field>);
+    } else if (field.type === 'boolean') {
+      updateField(field.id, {
+        defaultValue: value === 'true',
+      } as Partial<Field>);
+    } else if (field.type === 'string' || field.type === 'enum') {
+      updateField(field.id, { defaultValue: value } as Partial<Field>);
+    } else if (field.type === 'date') {
+      updateField(field.id, {
+        defaultValue: value === '' ? undefined : value,
+      } as Partial<Field>);
+    } else {
+      try {
+        updateField(field.id, {
+          defaultValue: value === '' ? undefined : JSON.parse(value),
+        } as Partial<Field>);
+      } catch {
+        return;
+      }
+    }
   }
 
   return (
@@ -127,7 +123,21 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
             color: '#0f172a',
           }}
         >
-          {data.label}
+          <span>{data.model.name}</span>
+          <input
+            className="nodrag"
+            aria-label="Model name"
+            value={data.model.name}
+            onChange={(event) =>
+              store.updateModel(id, { name: event.target.value })
+            }
+            style={{
+              width: '100%',
+              border: 0,
+              background: 'transparent',
+              fontWeight: 700,
+            }}
+          />
         </div>
 
         <div style={{ padding: '8px 12px 12px' }}>
@@ -156,7 +166,9 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                       aria-label="Field name"
                       value={field.name}
                       onChange={(event) =>
-                        updateField(field.id, { name: event.target.value })
+                        updateField(field.id, {
+                          name: event.target.value,
+                        } as Partial<Field>)
                       }
                       style={{ padding: '6px 8px' }}
                     />
@@ -173,7 +185,7 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                       onChange={(event) =>
                         updateField(field.id, {
                           type: event.target.value as FieldType,
-                        })
+                        } as Partial<Field>)
                       }
                       style={{ padding: '6px 8px' }}
                     >
@@ -192,11 +204,9 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                     <input
                       className="nodrag"
                       aria-label="Field default"
-                      value={field.defaultValue}
+                      value={defaultValueText(field)}
                       onChange={(event) =>
-                        updateField(field.id, {
-                          defaultValue: event.target.value,
-                        })
+                        updateDefaultValue(field, event.target.value)
                       }
                       style={{ padding: '6px 8px' }}
                     />

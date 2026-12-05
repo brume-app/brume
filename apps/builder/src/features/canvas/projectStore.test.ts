@@ -1,0 +1,122 @@
+import { describe, expect, it } from 'vitest';
+import { ProjectStore } from './projectStore';
+
+function createStore() {
+  return new ProjectStore({
+    version: 1,
+    name: 'Test',
+    models: [],
+    relations: [],
+    layout: {},
+  });
+}
+
+describe('ProjectStore', () => {
+  it('adds, updates and deletes a model', () => {
+    const store = createStore();
+    const model = {
+      id: 'model-1',
+      name: 'User',
+      fields: [],
+    };
+
+    store.addModel(model, { x: 10, y: 20 });
+    expect(store.getSnapshot().models).toHaveLength(1);
+
+    store.updateModel('model-1', { name: 'Account' });
+    expect(store.getSnapshot().models[0].name).toBe('Account');
+
+    store.deleteModel('model-1');
+    expect(store.getSnapshot().models).toHaveLength(0);
+  });
+
+  it('adds and removes fields', () => {
+    const store = createStore();
+    store.addModel({ id: 'model-1', name: 'User', fields: [] }, { x: 0, y: 0 });
+
+    store.addField('model-1', {
+      id: 'field-1',
+      name: 'email',
+      type: 'string',
+      required: true,
+      unique: true,
+    });
+    expect(store.getSnapshot().models[0].fields).toHaveLength(1);
+
+    store.updateField('model-1', 'field-1', { name: 'address' });
+    expect(store.getSnapshot().models[0].fields[0].name).toBe('address');
+
+    store.removeField('model-1', 'field-1');
+    expect(store.getSnapshot().models[0].fields).toHaveLength(0);
+  });
+
+  it('undoes and redoes document changes', () => {
+    const store = createStore();
+    store.addModel({ id: 'model-1', name: 'User', fields: [] }, { x: 0, y: 0 });
+
+    expect(store.canUndo()).toBe(true);
+    store.undo();
+    expect(store.getSnapshot().models).toHaveLength(0);
+
+    expect(store.canRedo()).toBe(true);
+    store.redo();
+    expect(store.getSnapshot().models).toHaveLength(1);
+  });
+
+  it('stores final model positions as an undoable layout change', () => {
+    const store = new ProjectStore({
+      version: 1,
+      name: 'Test',
+      models: [{ id: 'model-1', name: 'User', fields: [] }],
+      relations: [],
+      layout: { 'model-1': { x: 0, y: 0 } },
+    });
+    store.updateLayouts({ 'model-1': { x: 120, y: 80 } });
+
+    expect(store.getSnapshot().layout['model-1']).toEqual({ x: 120, y: 80 });
+
+    store.undo();
+    expect(store.getSnapshot().layout['model-1']).toEqual({ x: 0, y: 0 });
+  });
+
+  it('deletes layout and relations with their model', () => {
+    const store = new ProjectStore({
+      version: 1,
+      name: 'Test',
+      models: [
+        { id: 'model-1', name: 'User', fields: [] },
+        { id: 'model-2', name: 'Post', fields: [] },
+      ],
+      relations: [
+        {
+          id: 'relation-1',
+          from: 'model-1',
+          to: 'model-2',
+          kind: 'one-to-many',
+        },
+      ],
+      layout: {
+        'model-1': { x: 0, y: 0 },
+        'model-2': { x: 100, y: 0 },
+      },
+    });
+
+    store.deleteModel('model-1');
+    expect(store.getSnapshot().layout['model-1']).toBeUndefined();
+    expect(store.getSnapshot().relations).toHaveLength(0);
+  });
+
+  it('loads a project outside undo history', () => {
+    const store = createStore();
+    store.load({
+      version: 1,
+      name: 'Loaded',
+      models: [{ id: 'model-1', name: 'Loaded model', fields: [] }],
+      relations: [],
+      layout: { 'model-1': { x: 30, y: 40 } },
+    });
+
+    expect(store.canUndo()).toBe(false);
+    expect(store.getSnapshot().name).toBe('Loaded');
+  });
+});

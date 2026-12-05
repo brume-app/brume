@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Canvas } from './Canvas';
@@ -18,6 +18,20 @@ describe('Canvas', () => {
 
     expect(screen.getByText('New model')).toBeInTheDocument();
     expect(screen.getByDisplayValue('id')).toBeInTheDocument();
+  });
+
+  it('deletes a selected model block with Backspace', async () => {
+    render(<Canvas />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Model' }));
+    const node = screen.getByRole('group');
+    fireEvent.click(node);
+    expect(node).toHaveClass('selected');
+    fireEvent.keyDown(document.body, { key: 'Backspace', code: 'Backspace' });
+
+    await waitFor(() =>
+      expect(screen.queryByRole('group')).not.toBeInTheDocument(),
+    );
   });
 
   it('adds a model block when dropping it from the palette', () => {
