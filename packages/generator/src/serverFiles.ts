@@ -6,6 +6,12 @@ const DEFAULT_PACKAGE_NAME = 'backend';
 /** Maximum length of an npm package name. */
 const MAX_PACKAGE_NAME_LENGTH = 214;
 
+/**
+ * Version of `prisma` and `@prisma/client`, pinned together as in `apps/api`.
+ * It must match the `prisma` the generator checks the schema with.
+ */
+export const PRISMA_VERSION = '7.10.1';
+
 const TSCONFIG = `{
   "compilerOptions": {
     "target": "ES2024",
@@ -75,7 +81,9 @@ export function packageName(projectName: string): string {
  * @remarks
  * The server answers `GET /health` with `{ "status": "ok" }` and listens on
  * `PORT` (3000 when it is missing or not a number), and stops cleanly on
- * `SIGTERM`. The routes of the project come with #115.
+ * `SIGTERM`. The routes of the project come with #115. `prisma` is a
+ * dependency, not a dev dependency, because the container runs
+ * `prisma db push` when it starts.
  *
  * @param projectName - The name of the project, used for the package name.
  * @returns `package.json`, `tsconfig.json` and `src/server.ts`.
@@ -91,7 +99,9 @@ export function serverFiles(projectName: string): GeneratedFile[] {
       start: 'node dist/server.js',
     },
     dependencies: {
+      '@prisma/client': PRISMA_VERSION,
       express: '^5.3.0',
+      prisma: PRISMA_VERSION,
     },
     devDependencies: {
       '@types/express': '^5.0.6',

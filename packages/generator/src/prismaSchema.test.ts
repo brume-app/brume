@@ -27,6 +27,19 @@ function valueLine(field: Partial<Field>): string {
 }
 
 describe('prismaSchema', () => {
+  it('generates an ESM client whose imports end in .js', () => {
+    expect(schemaWith([])).toContain(
+      [
+        'generator client {',
+        '  provider            = "prisma-client"',
+        '  output              = "../src/generated/prisma"',
+        '  moduleFormat        = "esm"',
+        '  importFileExtension = "js"',
+        '}',
+      ].join('\n'),
+    );
+  });
+
   it('starts each model with a UUID v7 primary key', () => {
     expect(schemaWith([])).toContain(
       'model Item {\n  id String @id @default(uuid(7)) @db.Uuid\n}',

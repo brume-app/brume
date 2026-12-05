@@ -33,6 +33,7 @@ body:
         - api
         - shared
         - infra
+        - website
     validations:
       required: true
   - type: input

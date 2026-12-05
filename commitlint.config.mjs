@@ -4,7 +4,17 @@ export default {
     'scope-enum': [
       2,
       'always',
-      ['canvas', 'generator', 'api', 'shared', 'infra', 'docs', 'adr', 'deps'],
+      [
+        'canvas',
+        'generator',
+        'api',
+        'shared',
+        'infra',
+        'website',
+        'docs',
+        'adr',
+        'deps',
+      ],
     ],
   },
 };

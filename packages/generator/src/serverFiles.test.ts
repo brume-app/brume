@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { packageName, serverFiles } from './serverFiles';
+import { packageName, PRISMA_VERSION, serverFiles } from './serverFiles';
 
 /** The content of the generated file at `path`. */
 function contentOf(path: string, projectName = 'Blog'): string {
@@ -46,6 +47,21 @@ describe('serverFiles', () => {
       build: 'tsc',
       start: 'node dist/server.js',
     });
+  });
+
+  it('depends on prisma and @prisma/client at the same pinned version', () => {
+    const packageJson = JSON.parse(contentOf('package.json'));
+
+    expect(packageJson.dependencies.prisma).toBe(PRISMA_VERSION);
+    expect(packageJson.dependencies['@prisma/client']).toBe(PRISMA_VERSION);
+  });
+
+  it('pins the prisma the generator checks the schema with', () => {
+    const generatorPackage = JSON.parse(
+      readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+    );
+
+    expect(generatorPackage.devDependencies.prisma).toBe(PRISMA_VERSION);
   });
 
   it('builds the server into the folder the start script runs', () => {

@@ -52,6 +52,9 @@ interface LinkedRelation {
  *   models: not supported yet, the format has no relation name to tell them
  *   apart.
  * - An enum with the same value twice.
+ * - A string or JSON default, keys included, with a NUL character, which
+ *   PostgreSQL cannot store, or a broken Unicode character (an unpaired
+ *   surrogate), which Prisma rejects.
  * - Two model names that are equal ignoring case (`User` and `user` both give
  *   `prisma.user`), or a generated enum named exactly like a model or another
  *   enum. Enums get no client delegate, so case alone does not make them clash.
@@ -76,6 +79,7 @@ export function validate(project: Project): GenerationIssue[] {
     ...duplicateIds(project),
     ...relationIssues,
     ...duplicateEnumValues(project),
+    ...unstorableDefaults(project),
     ...typeNameIssues(project),
     ...fieldNameIssues(project, linked),
     ...derivedNameIssues(project, linked),
@@ -149,6 +153,58 @@ function checkRelations(project: Project) {
     issues,
     linked: linked.filter((relation) => !duplicated.has(relation)),
   };
+}
+
+function unstorableDefaults(project: Project): GenerationIssue[] {
+  return project.models.flatMap((model, m) =>
+    model.fields.flatMap((field, f) => {
+      const path: Path = ['models', m, 'fields', f, 'defaultValue'];
+      if (field.defaultValue === undefined) return [];
+      if (field.type === 'string') return textIssues(field.defaultValue, path);
+      if (field.type === 'json') return jsonIssues(field.defaultValue, path);
+      return [];
+    }),
+  );
+}
+
+/** Checks every string of a JSON value, object keys included. */
+function jsonIssues(value: unknown, path: Path): GenerationIssue[] {
+  if (typeof value === 'string') return textIssues(value, path);
+  if (Array.isArray(value)) {
+    return value.flatMap((item, i) => jsonIssues(item, [...path, i]));
+  }
+  if (value !== null && typeof value === 'object') {
+    return Object.entries(value).flatMap(([key, item]) => [
+      ...textIssues(key, [...path, key], 'A key of the default value'),
+      ...jsonIssues(item, [...path, key]),
+    ]);
+  }
+  return [];
+}
+
+function textIssues(
+  text: string,
+  path: Path,
+  subject = 'The default value',
+): GenerationIssue[] {
+  return [
+    ...(text.includes('\0')
+      ? [
+          issue(
+            path,
+            `${subject} contains a NUL character, which PostgreSQL cannot store`,
+          ),
+        ]
+      : []),
+    ...(text.isWellFormed()
+      ? []
+      : [
+          issue(
+            path,
+            `${subject} contains a broken Unicode character (an unpaired surrogate), which Prisma rejects`,
+          ),
+        ]),
+  ];
 }
 
 function duplicateEnumValues(project: Project): GenerationIssue[] {

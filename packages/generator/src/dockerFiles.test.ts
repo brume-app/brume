@@ -77,6 +77,46 @@ describe('dockerFiles', () => {
     },
   );
 
+  it.each(['.dockerignore', '.gitignore'])(
+    'keeps the Prisma client generated on the host out of %s',
+    (path) => {
+      expect(contentOf(path).split('\n')).toContain('src/generated');
+    },
+  );
+
+  it('generates the Prisma client before it compiles the server', () => {
+    const dockerfile = contentOf('Dockerfile');
+
+    expect(dockerfile).toContain('COPY tsconfig.json prisma.config.ts ./');
+    expect(dockerfile).toContain('COPY prisma ./prisma');
+    expect(dockerfile).toContain(
+      'RUN npx prisma generate && npm run build && npm prune --omit=dev',
+    );
+  });
+
+  it('creates the tables before the server starts, and lets node get SIGTERM', () => {
+    const runtimeStage =
+      contentOf('Dockerfile')
+        .split(/^FROM /m)
+        .at(-1) ?? '';
+
+    expect(runtimeStage).toContain('COPY package.json prisma.config.ts ./');
+    expect(runtimeStage).toContain('COPY prisma ./prisma');
+    expect(runtimeStage).toContain(
+      'CMD ["sh", "-c", "node_modules/.bin/prisma db push && exec node dist/server.js"]',
+    );
+  });
+
+  it('forwards SIGTERM to the app and waits for db push before checking its health', () => {
+    const app =
+      contentOf('docker-compose.yml')
+        .split(/^ {2}app:$/m)
+        .at(-1) ?? '';
+
+    expect(app).toContain('init: true');
+    expect(app).toContain('start_period: 30s');
+  });
+
   it('checks PostgreSQL over TCP, so it is healthy only once it really started', () => {
     expect(contentOf('docker-compose.yml')).toContain(
       'pg_isready -h 127.0.0.1',
