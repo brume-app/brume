@@ -261,7 +261,9 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
     if (isCompleteNumber) {
       const parsed = Number(value);
       if (Number.isFinite(parsed)) {
+        clearNumberDraft(fieldId);
         updateField(fieldId, { defaultValue: parsed } as Partial<Field>);
+        return;
       }
     }
 
@@ -285,16 +287,16 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
       return;
     }
 
-    updateField(fieldId, { defaultValue: parsedValue } as Partial<Field>);
     clearJsonDraft(fieldId);
+    updateField(fieldId, { defaultValue: parsedValue } as Partial<Field>);
   }
 
   function commitDateDraft(field: Field) {
     const value = dateDrafts[field.id];
     if (value === undefined) return;
     if (value === '') {
-      updateField(field.id, { defaultValue: undefined } as Partial<Field>);
       clearDateDraft(field.id);
+      updateField(field.id, { defaultValue: undefined } as Partial<Field>);
       return;
     }
 
@@ -307,8 +309,54 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
       return;
     }
 
-    updateField(field.id, { defaultValue: value } as Partial<Field>);
     clearDateDraft(field.id);
+    updateField(field.id, { defaultValue: value } as Partial<Field>);
+  }
+
+  function updateStringValidation(
+    fieldId: string,
+    key: 'minLength' | 'maxLength' | 'pattern',
+    value: number | string | undefined,
+  ) {
+    const field = fields.find((candidate) => candidate.id === fieldId);
+    if (!field || field.type !== 'string') return;
+
+    const validation = Object.fromEntries(
+      Object.entries(field.validation ?? {}).filter(
+        ([validationKey]) => validationKey !== key,
+      ),
+    );
+    if (key === 'pattern') {
+      if (typeof value === 'string' && value !== '') {
+        validation.pattern = value;
+      }
+    } else if (typeof value === 'number') {
+      validation[key] = value;
+    }
+
+    store.updateField(id, fieldId, {
+      validation: Object.keys(validation).length > 0 ? validation : undefined,
+    } as Partial<Field>);
+  }
+
+  function updateNumberValidation(
+    fieldId: string,
+    key: 'min' | 'max',
+    value: number | undefined,
+  ) {
+    const field = fields.find((candidate) => candidate.id === fieldId);
+    if (!field || field.type !== 'number') return;
+
+    const validation = Object.fromEntries(
+      Object.entries(field.validation ?? {}).filter(
+        ([validationKey]) => validationKey !== key,
+      ),
+    );
+    if (value !== undefined) validation[key] = value;
+
+    store.updateField(id, fieldId, {
+      validation: Object.keys(validation).length > 0 ? validation : undefined,
+    } as Partial<Field>);
   }
 
   return (
@@ -369,6 +417,26 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
               fontWeight: 700,
             }}
           />
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '12px',
+              fontWeight: 400,
+            }}
+          >
+            <input
+              className="nodrag"
+              type="checkbox"
+              aria-label="Soft delete"
+              checked={data.model.softDelete ?? false}
+              onChange={(event) =>
+                store.updateModel(id, { softDelete: event.target.checked })
+              }
+            />
+            Soft delete
+          </label>
         </div>
 
         <div style={{ padding: '8px 12px 12px' }}>
@@ -627,6 +695,160 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                       Unique
                     </label>
                   </div>
+
+                  {field.type === 'string' && (
+                    <fieldset
+                      style={{
+                        display: 'grid',
+                        gap: '8px',
+                        border: '1px solid #e2e8f0',
+                        padding: '8px',
+                      }}
+                    >
+                      <legend>Validation</legend>
+                      <label
+                        style={{
+                          display: 'grid',
+                          gap: '4px',
+                          fontSize: '12px',
+                        }}
+                      >
+                        <span>Minimum length</span>
+                        <input
+                          className="nodrag"
+                          type="number"
+                          aria-label="Minimum length"
+                          min={0}
+                          step={1}
+                          value={field.validation?.minLength ?? ''}
+                          onChange={(event) =>
+                            updateStringValidation(
+                              field.id,
+                              'minLength',
+                              event.target.value === ''
+                                ? undefined
+                                : Number(event.target.value),
+                            )
+                          }
+                          style={{ padding: '6px 8px' }}
+                        />
+                      </label>
+                      <label
+                        style={{
+                          display: 'grid',
+                          gap: '4px',
+                          fontSize: '12px',
+                        }}
+                      >
+                        <span>Maximum length</span>
+                        <input
+                          className="nodrag"
+                          type="number"
+                          aria-label="Maximum length"
+                          min={0}
+                          step={1}
+                          value={field.validation?.maxLength ?? ''}
+                          onChange={(event) =>
+                            updateStringValidation(
+                              field.id,
+                              'maxLength',
+                              event.target.value === ''
+                                ? undefined
+                                : Number(event.target.value),
+                            )
+                          }
+                          style={{ padding: '6px 8px' }}
+                        />
+                      </label>
+                      <label
+                        style={{
+                          display: 'grid',
+                          gap: '4px',
+                          fontSize: '12px',
+                        }}
+                      >
+                        <span>Regular expression</span>
+                        <input
+                          className="nodrag"
+                          aria-label="Regular expression"
+                          value={field.validation?.pattern ?? ''}
+                          onChange={(event) =>
+                            updateStringValidation(
+                              field.id,
+                              'pattern',
+                              event.target.value || undefined,
+                            )
+                          }
+                          style={{ padding: '6px 8px' }}
+                        />
+                      </label>
+                    </fieldset>
+                  )}
+
+                  {field.type === 'number' && (
+                    <fieldset
+                      style={{
+                        display: 'grid',
+                        gap: '8px',
+                        border: '1px solid #e2e8f0',
+                        padding: '8px',
+                      }}
+                    >
+                      <legend>Validation</legend>
+                      <label
+                        style={{
+                          display: 'grid',
+                          gap: '4px',
+                          fontSize: '12px',
+                        }}
+                      >
+                        <span>Minimum value</span>
+                        <input
+                          className="nodrag"
+                          type="number"
+                          aria-label="Minimum value"
+                          step="any"
+                          value={field.validation?.min ?? ''}
+                          onChange={(event) =>
+                            updateNumberValidation(
+                              field.id,
+                              'min',
+                              event.target.value === ''
+                                ? undefined
+                                : Number(event.target.value),
+                            )
+                          }
+                          style={{ padding: '6px 8px' }}
+                        />
+                      </label>
+                      <label
+                        style={{
+                          display: 'grid',
+                          gap: '4px',
+                          fontSize: '12px',
+                        }}
+                      >
+                        <span>Maximum value</span>
+                        <input
+                          className="nodrag"
+                          type="number"
+                          aria-label="Maximum value"
+                          step="any"
+                          value={field.validation?.max ?? ''}
+                          onChange={(event) =>
+                            updateNumberValidation(
+                              field.id,
+                              'max',
+                              event.target.value === ''
+                                ? undefined
+                                : Number(event.target.value),
+                            )
+                          }
+                          style={{ padding: '6px 8px' }}
+                        />
+                      </label>
+                    </fieldset>
+                  )}
 
                   <button
                     className="nodrag"

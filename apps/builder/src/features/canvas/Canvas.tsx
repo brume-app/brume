@@ -19,7 +19,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import '@xyflow/react/dist/style.css';
 import { ModelBlock, type ModelNode } from '../model-block/ModelBlock';
 import { BLOCK_DRAG_TYPE, BlockPalette } from './BlockPalette';
-import { createModelNode, deriveModelNodes } from './nodeFactory';
+import {
+  arrangeModelNodes,
+  createModelNode,
+  deriveModelNodes,
+  nextModelPosition,
+} from './nodeFactory';
 import {
   createRelationEdge,
   RelationEdge,
@@ -50,7 +55,7 @@ export function shouldDeleteRelationIndependently(
 function CanvasContent() {
   const store = useProjectStore();
   const project = useProjectSnapshot(store);
-  const { screenToFlowPosition } = useReactFlow<ModelNode>();
+  const { screenToFlowPosition, fitView } = useReactFlow<ModelNode>();
   const validationIssues = useMemo(
     () => collectCanvasValidationIssues(project),
     [project],
@@ -88,8 +93,13 @@ function CanvasContent() {
   );
   const [nodes, setNodes] = useNodesState<ModelNode>(projectNodes);
   const [edges, setEdges] = useEdgesState<RelationEdgeModel>(projectEdges);
+  const [modelSearch, setModelSearch] = useState('');
   const pointerDraggingNodeIds = useRef(new Set<string>());
   const deletingModelIds = useRef(new Set<string>());
+  const query = modelSearch.trim().toLowerCase();
+  const searchResults = query
+    ? nodes.filter((node) => node.data.model.name.toLowerCase().includes(query))
+    : [];
 
   const handleBeforeDelete: OnBeforeDelete<
     ModelNode,
@@ -154,12 +164,19 @@ function CanvasContent() {
       return;
     }
 
-    const index = project.models.length;
-    const position = {
-      x: 80 + (index % 4) * 320,
-      y: 80 + Math.floor(index / 4) * 220,
-    };
+    const position = nextModelPosition(nodes);
     store.addModel(createModelNode(position), position);
+  }
+
+  function handleArrangeModels() {
+    const arrangedNodes = arrangeModelNodes(nodes);
+    store.updateLayouts(
+      Object.fromEntries(arrangedNodes.map((node) => [node.id, node.position])),
+    );
+  }
+
+  function focusModel(node: ModelNode) {
+    void fitView({ nodes: [node], padding: 0.3, duration: 250 });
   }
 
   function handleDrop(event: React.DragEvent<HTMLDivElement>) {
@@ -286,8 +303,9 @@ function CanvasContent() {
           <div
             aria-label="Canvas actions"
             style={{
-              display: 'flex',
+              display: 'grid',
               gap: '8px',
+              minWidth: '220px',
               padding: '8px',
               background: 'white',
             }}
@@ -305,6 +323,55 @@ function CanvasContent() {
               disabled={!store.canRedo()}
             >
               Redo
+            </button>
+            <label style={{ display: 'grid', gap: '4px', fontSize: '12px' }}>
+              <span>Search models</span>
+              <input
+                className="nodrag nopan"
+                type="search"
+                aria-label="Search models"
+                placeholder="Model name"
+                value={modelSearch}
+                onChange={(event) => setModelSearch(event.target.value)}
+              />
+            </label>
+            {query && (
+              <div aria-live="polite">
+                {searchResults.length === 0 ? (
+                  <p>No models found</p>
+                ) : (
+                  <ul
+                    style={{
+                      display: 'grid',
+                      gap: '4px',
+                      maxHeight: '160px',
+                      margin: 0,
+                      padding: 0,
+                      overflowY: 'auto',
+                      listStyle: 'none',
+                    }}
+                  >
+                    {searchResults.map((node) => (
+                      <li key={node.id}>
+                        <button
+                          className="nodrag nopan"
+                          type="button"
+                          onClick={() => focusModel(node)}
+                        >
+                          {node.data.model.name}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+            <button
+              className="nodrag nopan"
+              type="button"
+              onClick={handleArrangeModels}
+            >
+              Arrange models
             </button>
           </div>
         </Panel>

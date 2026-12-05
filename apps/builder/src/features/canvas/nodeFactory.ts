@@ -27,3 +27,54 @@ export function createModelNode(
     ],
   };
 }
+
+const GRID_COLUMNS = 3;
+const GRID_COLUMN_WIDTH = 360;
+const GRID_START = 80;
+const GRID_ROW_GAP = 40;
+const FALLBACK_NODE_HEIGHT = 220;
+
+function sortModelNodes(nodes: readonly ModelNode[]) {
+  return [...nodes].sort((left, right) =>
+    left.data.model.name.localeCompare(right.data.model.name),
+  );
+}
+
+function gridRowTop(nodes: readonly ModelNode[], row: number) {
+  let top = GRID_START;
+  for (let previousRow = 0; previousRow < row; previousRow += 1) {
+    const rowStart = previousRow * GRID_COLUMNS;
+    const rowEnd = Math.min(rowStart + GRID_COLUMNS, nodes.length);
+    let rowHeight = FALLBACK_NODE_HEIGHT;
+    for (let index = rowStart; index < rowEnd; index += 1) {
+      rowHeight = Math.max(
+        rowHeight,
+        nodes[index].measured?.height ?? FALLBACK_NODE_HEIGHT,
+      );
+    }
+    top += rowHeight + GRID_ROW_GAP;
+  }
+  return top;
+}
+
+/** Places model blocks in a stable alphabetical grid sized to measured rows. */
+export function arrangeModelNodes(nodes: ModelNode[]): ModelNode[] {
+  const sortedNodes = sortModelNodes(nodes);
+  return sortedNodes.map((node, index) => ({
+    ...node,
+    position: {
+      x: GRID_START + (index % GRID_COLUMNS) * GRID_COLUMN_WIDTH,
+      y: gridRowTop(sortedNodes, Math.floor(index / GRID_COLUMNS)),
+    },
+  }));
+}
+
+/** Returns the next non-overlapping model position after alphabetical layout. */
+export function nextModelPosition(nodes: readonly ModelNode[]): XYPosition {
+  const sortedNodes = sortModelNodes(nodes);
+  const index = sortedNodes.length;
+  return {
+    x: GRID_START + (index % GRID_COLUMNS) * GRID_COLUMN_WIDTH,
+    y: gridRowTop(sortedNodes, Math.floor(index / GRID_COLUMNS)),
+  };
+}
