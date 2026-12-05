@@ -136,9 +136,14 @@ describe('export of blogProject, started with docker compose', () => {
     }
     try {
       await compose(['down', '--volumes', '--rmi', 'local'], 120_000);
-    } finally {
-      await rm(folder, { recursive: true, force: true });
+    } catch (error) {
+      // Keep the folder: the cleanup needs its compose file to run again.
+      throw new Error(
+        `${(error as Error).message}\nThe export is kept. Clean up with: ${stopCommand()}`,
+        { cause: error },
+      );
     }
+    await rm(folder, { recursive: true, force: true });
   });
 
   it('creates a table for every model of the Prisma schema', async () => {
