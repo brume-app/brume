@@ -5,6 +5,10 @@
   "assets": {
     "directory": "./public",
   },
+  "routes": [
+    { "pattern": "brume-app.dev", "custom_domain": true },
+    { "pattern": "www.brume-app.dev", "custom_domain": true },
+  ],
   "preview_urls": true,
   "previews": {},
 }
