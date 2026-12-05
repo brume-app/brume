@@ -566,4 +566,55 @@ describe('validate the names Prisma derives', () => {
       },
     ]);
   });
+
+  it.each([
+    ['User_pkey', 'the primary key of the model User'],
+    ['User_email_key', 'the unique key of the field User.email'],
+  ])(
+    'reports a model whose table gets the name of an index: %s',
+    (name, taken) => {
+      const project = variant(blogProject, (copy) => {
+        copy.models.push(model('clash', name));
+      });
+
+      expect(validate(project)).toEqual([
+        {
+          path: ['models', 3, 'name'],
+          message: `Prisma would name the table of this model "${name}", like ${taken}`,
+        },
+      ]);
+    },
+  );
+
+  it('reports a primary key that gets the name of a table', () => {
+    const project = variant(blogProject, (copy) => {
+      copy.models.push(model('tag-pkey', 'Tag_pkey'), model('tag', 'Tag'));
+    });
+
+    expect(validate(project)).toEqual([
+      {
+        path: ['models', 4, 'name'],
+        message:
+          'Prisma would name the primary key of this model "Tag_pkey", like the table of the model Tag_pkey',
+      },
+    ]);
+  });
+
+  it('reports one name clash per item, even when several of its names clash', () => {
+    const project = variant(blogProject, (copy) => {
+      copy.models.push(model('user-2', 'User'));
+    });
+
+    expect(validate(project)).toEqual([
+      {
+        path: ['models', 3, 'name'],
+        message: 'This model is named "User", like the model User',
+      },
+      {
+        path: ['models', 3, 'name'],
+        message:
+          'Prisma would name the primary key of this model "User_pkey", like the primary key of the model User',
+      },
+    ]);
+  });
 });

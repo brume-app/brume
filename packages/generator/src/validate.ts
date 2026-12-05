@@ -69,7 +69,9 @@ interface LinkedRelation {
  *   PostgreSQL would cut it, and two cut names can clash.
  * - Two of those names that are the same where PostgreSQL needs them unique:
  *   `A_b_c_key` is both the unique key of field `c` of `A_b` and of field
- *   `b_c` of `A`.
+ *   `b_c` of `A`. Tables count too, since PostgreSQL keeps tables and indexes
+ *   in one namespace: a model named `User_pkey` takes the name of the primary
+ *   key of `User`.
  *
  * @returns Every issue found, or an empty array if the project is valid.
  */
@@ -350,7 +352,7 @@ function fieldNameIssues(
   });
 }
 
-/** A name Prisma derives for a constraint, an index or a join table. */
+/** A name Prisma derives for a table, a constraint or an index. */
 interface DerivedName {
   name: string;
   /** The item to change, and how the message names it. */
@@ -368,13 +370,18 @@ function derivedNames(
 ): DerivedName[] {
   const names: DerivedName[] = [];
   project.models.forEach((model, m) => {
-    names.push({
-      name: `${model.name}_pkey`,
-      path: ['models', m, 'name'],
-      kind: 'primary key',
-      owner: { self: 'this model', other: `the model ${model.name}` },
-      global: true,
-    });
+    const owner = { self: 'this model', other: `the model ${model.name}` };
+    const path: Path = ['models', m, 'name'];
+    names.push(
+      {
+        name: `${model.name}_pkey`,
+        path,
+        kind: 'primary key',
+        owner,
+        global: true,
+      },
+      { name: model.name, path, kind: 'table', owner, global: true },
+    );
     model.fields.forEach((field, f) => {
       if (!field.unique) return;
       names.push({
@@ -431,18 +438,21 @@ function derivedNameIssues(
 ): GenerationIssue[] {
   const names = derivedNames(project, linked);
   const limit = projectLimits.identifierLength;
-  // One issue per item: its longest names come first in `derivedNames`.
+  // One issue per item, for the first of its names that fails.
   const reported = new Set<string>();
-  const tooLongNames = names.filter((derived) => {
+  const firstForItem = (derived: DerivedName) => {
     const item = JSON.stringify(derived.path);
-    if (derived.name.length <= limit || reported.has(item)) return false;
+    if (reported.has(item)) return false;
     reported.add(item);
     return true;
-  });
+  };
+  const tooLongNames = names.filter(
+    (derived) => derived.name.length > limit && firstForItem(derived),
+  );
   const clashes = duplicates(
     names.filter((derived) => derived.global && derived.name.length <= limit),
     (derived) => derived.name,
-  );
+  ).filter(([derived]) => firstForItem(derived));
   return [
     ...tooLongNames.map((derived) =>
       issue(
