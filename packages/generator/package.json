@@ -7,6 +7,12 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@brume/shared": "workspace:*"
+    "@brume/shared": "workspace:*",
+    "pluralize": "^8.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/pluralize": "^0.0.33",
+    "prisma": "7.10.1"
   }
 }

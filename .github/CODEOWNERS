@@ -4,6 +4,7 @@
 /apps/builder/             @AnasFaFK @LederWarrior @Enzo-MAILLEFER
 /packages/generator/       @VictorJacquinotFega @Enzo-MAILLEFER
 /apps/api/                 @Enzo-MAILLEFER @VictorJacquinotFega
+/apps/website/             @Enzo-MAILLEFER @AnasFaFK @LederWarrior
 /packages/shared/          @VictorJacquinotFega @AnasFaFK
 /.github/                  @VictorJacquinotFega @Enzo-MAILLEFER
 **/Dockerfile*             @VictorJacquinotFega @Enzo-MAILLEFER
