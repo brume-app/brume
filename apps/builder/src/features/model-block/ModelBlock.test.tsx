@@ -3,13 +3,17 @@ import { ReactFlowProvider, type NodeProps } from '@xyflow/react';
 import { describe, expect, it } from 'vitest';
 import { ModelBlock, type ModelField, type ModelNode } from './ModelBlock';
 
-function renderModelBlock(fields: ModelField[] = []) {
+function renderModelBlock(
+  fields: ModelField[] = [],
+  validationIssues: string[] = [],
+) {
   const props: NodeProps<ModelNode> = {
     id: 'model-1',
     type: 'model',
     data: {
       label: 'New model',
       fields,
+      validationIssues,
     },
     width: 180,
     height: 120,
@@ -65,6 +69,15 @@ describe('ModelBlock', () => {
     expect(screen.getByLabelText('Minimum value')).toBeInTheDocument();
     expect(screen.getByLabelText('Maximum value')).toBeInTheDocument();
     expect(screen.getByLabelText('Soft delete')).toHaveClass('nodrag');
+  });
+
+  it('highlights a model with validation errors', () => {
+    const { container } = renderModelBlock([], ['Duplicate model name']);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Duplicate model name');
+    expect(container.firstElementChild).toHaveStyle({
+      border: '2px solid #dc2626',
+    });
   });
 
   it('renders the field names when a model has fields', () => {
