@@ -1,6 +1,6 @@
 # @brume/generator
 
-The Brume code generator. It turns a project document from `@brume/shared` ([ADR-007](../../docs/adr/007-project-document.md)) into the files of a backend. Today it writes the database layer, a Prisma schema and its config ([ADR-009](../../docs/adr/009-prisma-orm.md)), a minimal Express 5 server ([ADR-010](../../docs/adr/010-generated-backend-framework.md)) and the files that run it with Docker.
+The Brume code generator. It turns a project document from `@brume/shared` ([ADR-007](../../docs/adr/007-project-document.md)) into the files of a backend. Today it writes the database layer, a Prisma schema and its config ([ADR-009](../../docs/adr/009-prisma-orm.md)), a minimal Express 5 server ([ADR-010](../../docs/adr/010-generated-backend-framework.md)), the files that run it with Docker and its CI workflow.
 
 ## Usage
 
@@ -51,6 +51,7 @@ Project ──validate──▶ issues? ──yes──▶ { ok: false, issues }
 | `prismaConfig.ts`  | Output step: `prisma.config.ts`                                                                   |
 | `serverFiles.ts`   | Output step: `package.json`, `tsconfig.json` and `src/server.ts`                                  |
 | `dockerFiles.ts`   | Output step: `Dockerfile`, `docker-compose.yml`, `.env.example`, `.dockerignore` and `.gitignore` |
+| `ciFiles.ts`       | Output step: `.github/workflows/ci.yml`                                                           |
 
 ## The internal model
 
@@ -154,10 +155,11 @@ Relations, for a relation from `User` to `Post`:
 
 It points Prisma to the schema and the migrations, and reads `DATABASE_URL`. It loads `.env` when the file exists, like `apps/api`. Without this file, Prisma 7 cannot run migrations.
 
-### Server and Docker files
+### Server, Docker and CI files
 
 - `package.json`, `tsconfig.json` and `src/server.ts`: a minimal Express 5 server ([ADR-010](../../docs/adr/010-generated-backend-framework.md)) that answers `GET /health`, listens on `PORT` and stops cleanly on `SIGTERM`. The routes of the project come with #115. `package.json` depends on `prisma` and `@prisma/client` at the version of `apps/api`; `prisma` is not a dev dependency because the container runs it at startup.
 - `Dockerfile`, `docker-compose.yml`, `.env.example`, `.dockerignore` and `.gitignore`: `docker compose up --build` starts PostgreSQL, then the server once the database is ready, with the ports bound to `127.0.0.1`. The values of `.env.example` are the defaults of `docker-compose.yml`, so the project starts without a `.env` file. The image runs `prisma generate` when it is built, and the container runs `prisma db push` before the server starts, so the tables of the schema exist. When a new export would lose data, `db push` stops and the server does not start: reset with `docker compose down -v` (#182 decides on migrations). `.gitignore` and `.dockerignore` keep `src/generated` out.
+- `.github/workflows/ci.yml`: a GitHub Actions workflow that runs on every pull request and every push to `main`. The `Build` job runs `npm install`, `npx prisma generate` and `npm run build`, which also checks the types. In parallel, the `Docker` job runs `docker compose up --build --wait`, checks that `GET /health` answers, then stops the stack. It uses `npm install`, not `npm ci`, because the export has no lockfile. Its actions are pinned to the same commits as the CI of this repo, and its Node version is the one of the generated `Dockerfile`; `templateVersions.test.ts` fails when they drift. The export has no linter nor tests yet, so the workflow has no step for them.
 
 ## Adding an output step
 

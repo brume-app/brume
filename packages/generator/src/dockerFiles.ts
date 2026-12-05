@@ -1,7 +1,13 @@
 import type { GeneratedFile } from './types';
 
+/**
+ * Node.js version of the generated backend: the image of its `Dockerfile` and
+ * the version its CI runs with. It must match the root `Dockerfile`.
+ */
+export const NODE_VERSION = '26.13.1';
+
 const DOCKERFILE = `# Build stage: install every dependency, generate the Prisma client, compile TypeScript, then drop the dev dependencies
-FROM node:26.13.1-alpine AS build
+FROM node:${NODE_VERSION}-alpine AS build
 WORKDIR /app
 COPY package.json ./
 RUN npm install
@@ -11,7 +17,7 @@ COPY src ./src
 RUN npx prisma generate && npm run build && npm prune --omit=dev
 
 # Runtime stage: the same production dependencies the code was built with, the Prisma schema and the compiled code
-FROM node:26.13.1-alpine
+FROM node:${NODE_VERSION}-alpine
 ENV NODE_ENV=production
 WORKDIR /app
 COPY package.json prisma.config.ts ./

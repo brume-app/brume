@@ -15,12 +15,13 @@ describe('generate', () => {
     expect(result.ok).toBe(true);
   });
 
-  it('outputs the Prisma, server and Docker files, sorted by path', async () => {
+  it('outputs the Prisma, server, Docker and CI files, sorted by path', async () => {
     const result = await generate(blogProject);
 
     expect(result.ok && result.files.map((file) => file.path)).toEqual([
       '.dockerignore',
       '.env.example',
+      '.github/workflows/ci.yml',
       '.gitignore',
       'Dockerfile',
       'docker-compose.yml',
