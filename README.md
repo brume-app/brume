@@ -66,6 +66,7 @@ See the [API README](apps/api/README.md) for the database workflow.
 | `apps/api`           | The Brume backend API                              |
 | `packages/generator` | The code generation engine                         |
 | `packages/shared`    | The exchange format shared by canvas and generator |
+| `apps/website`       | The landing page (static HTML and CSS)             |
 
 ## Contributing
 

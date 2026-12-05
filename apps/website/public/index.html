@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Brume</title>
+    <meta
+      name="description"
+      content="Brume is a visual backend builder. Design your data model on a canvas, then export a ready-to-run backend project."
+    />
+    <meta name="theme-color" content="#100E13" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/geist-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="hero" id="top">
+      <img
+        class="painting painting-wanderer"
+        src="img/wanderer.webp"
+        srcset="img/wanderer-900.webp 900w, img/wanderer.webp 1920w"
+        sizes="100vw"
+        width="1920"
+        height="2459"
+        alt="Wanderer above the Sea of Fog, Caspar David Friedrich, 1818"
+        fetchpriority="high"
+      />
+
+      <nav class="nav" aria-label="Main">
+        <div class="nav-links">
+          <a class="wordmark" href="#top">Brume</a>
+          <a href="#product">Product</a>
+          <a href="#canvas">Canvas</a>
+          <a href="#export">Export</a>
+        </div>
+        <a class="pill" href="https://github.com/brume-app/brume"
+          >View on GitHub</a
+        >
+      </nav>
+
+      <div class="diagram" aria-hidden="true">
+        <svg class="wires" viewBox="0 0 500 290">
+          <path d="M201 144 C 260 144, 260 24, 319 24" />
+          <path d="M201 144 C 260 144, 270 254, 319 254" />
+          <circle cx="201" cy="144" r="3" />
+          <circle cx="319" cy="24" r="3" />
+          <circle cx="319" cy="254" r="3" />
+        </svg>
+        <div class="line-node line-node-user">
+          <div class="line-node-head"><span>User</span><span>model</span></div>
+          <div class="line-node-row"><span>email</span><span>string</span></div>
+          <div class="line-node-row"><span>name</span><span>string</span></div>
+          <div class="line-node-row">
+            <span>createdAt</span><span>date</span>
+          </div>
+        </div>
+        <div class="line-node line-node-order">
+          <div class="line-node-head"><span>Order</span><span>model</span></div>
+          <div class="line-node-row"><span>total</span><span>number</span></div>
+        </div>
+        <div class="line-node line-node-route">GET /orders/:id</div>
+      </div>
+
+      <div class="frame frame-hero">
+        <h1>Brume</h1>
+        <p>A short sentence that says what the product does.</p>
+        <p class="status">Early development. Not usable yet.</p>
+        <a class="pill" href="https://github.com/brume-app/brume"
+          >View on GitHub</a
+        >
+      </div>
+
+      <p class="credit credit-hero">
+        Caspar David Friedrich,<br />Wanderer above the Sea of Fog, 1818
+      </p>
+    </header>
+
+    <main id="main">
+      <section class="voice" id="product" aria-labelledby="product-title">
+        <h2 class="voice-title" id="product-title">
+          A large section title<br />on two or three lines
+        </h2>
+        <dl class="index">
+          <div class="index-row">
+            <dt>Feature</dt>
+            <dd>A sentence that describes the feature.</dd>
+            <dd class="index-detail"><code>technical detail</code></dd>
+          </div>
+          <div class="index-row">
+            <dt>Feature</dt>
+            <dd>A sentence that describes the feature.</dd>
+            <dd class="index-detail"><code>technical detail</code></dd>
+          </div>
+          <div class="index-row">
+            <dt>Feature</dt>
+            <dd>A sentence that describes the feature.</dd>
+            <dd class="index-detail"><code>technical detail</code></dd>
+          </div>
+          <div class="index-row">
+            <dt>Feature</dt>
+            <dd>A sentence that describes the feature.</dd>
+            <dd class="index-detail"><code>technical detail</code></dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="sky" id="canvas" aria-labelledby="canvas-caption">
+        <figure class="sky-figure">
+          <figcaption class="sky-caption" id="canvas-caption">
+            Image caption
+          </figcaption>
+          <div
+            class="board"
+            role="img"
+            aria-label="The Brume canvas: the models User, Order and Product joined by relations, with two people editing."
+          >
+            <div class="board-bar">
+              <span class="board-name">Brume</span>
+              <span class="board-muted">shop</span>
+              <span class="board-tab board-tab-active">Data</span>
+              <span class="board-tab">API</span>
+              <span class="board-people">
+                <span class="person person-1">C</span>
+                <span class="person person-2">L</span>
+              </span>
+              <span class="board-export">Export project</span>
+            </div>
+            <div class="board-stage">
+              <svg class="board-wires" viewBox="0 0 1100 620">
+                <path d="M321 190 C 400 190, 400 350, 479 350" />
+                <circle cx="321" cy="190" r="3" />
+                <circle cx="479" cy="350" r="3" />
+                <path d="M681 350 C 740 350, 740 170, 799 170" />
+                <circle cx="681" cy="350" r="3" />
+                <circle cx="799" cy="170" r="3" />
+              </svg>
+              <div class="node node-user">
+                <div class="node-head"><span>User</span><span>model</span></div>
+                <div class="node-row">
+                  <span>email</span><span class="t t-string">string</span>
+                </div>
+                <div class="node-row">
+                  <span>name</span><span class="t t-string">string</span>
+                </div>
+                <div class="node-row">
+                  <span>isActive</span><span class="t t-boolean">boolean</span>
+                </div>
+                <div class="node-row">
+                  <span>createdAt</span><span class="t t-date">date</span>
+                </div>
+              </div>
+              <div class="node node-order">
+                <div class="node-head">
+                  <span>Order</span><span>model</span>
+                </div>
+                <div class="node-row">
+                  <span>total</span><span class="t t-number">number</span>
+                </div>
+                <div class="node-row">
+                  <span>status</span><span class="t t-enum">enum</span>
+                </div>
+              </div>
+              <div class="node node-product">
+                <svg
+                  class="corners"
+                  viewBox="0 0 220 108"
+                  preserveAspectRatio="none"
+                >
+                  <path
+                    d="M0 8 V0 H8 M212 0 H220 V8 M0 100 V108 H8 M212 108 H220 V100"
+                  />
+                </svg>
+                <span class="tag tag-2">Lina</span>
+                <div class="node-head">
+                  <span>Product</span><span>model</span>
+                </div>
+                <div class="node-row">
+                  <span>price</span><span class="t t-number">number</span>
+                </div>
+                <div class="node-row">
+                  <span>details</span><span class="t t-json">json</span>
+                </div>
+              </div>
+              <div class="cursor cursor-1">
+                <svg viewBox="0 0 20 20"><path d="M0 10 H20 M10 0 V20" /></svg>
+                <span class="tag tag-1">Camille</span>
+              </div>
+            </div>
+          </div>
+        </figure>
+      </section>
+
+      <section class="ink" id="export" aria-labelledby="export-title">
+        <div class="ink-text">
+          <h2 class="voice-title" id="export-title">
+            Another section<br />title
+          </h2>
+          <p>
+            A paragraph of two or three lines that explains the section, in
+            simple words.
+          </p>
+        </div>
+        <div class="ink-code">
+          <pre class="code code-tree"><code>project/
+  file
+  folder/
+    file
+    file
+  folder/
+    file</code></pre>
+          <pre
+            class="code code-snippet"
+          ><code><span class="code-comment">// a code sample</span>
+const example = {
+  key: "value",
+};</code></pre>
+        </div>
+      </section>
+
+      <section class="close" aria-labelledby="close-title">
+        <img
+          class="painting painting-monk"
+          src="img/monk.webp"
+          srcset="img/monk-900.webp 900w, img/monk.webp 1920w"
+          sizes="100vw"
+          width="1920"
+          height="1221"
+          alt="The Monk by the Sea, Caspar David Friedrich, 1808 to 1810"
+          decoding="async"
+        />
+        <div class="frame frame-close">
+          <h2 id="close-title">A final call</h2>
+          <a class="pill" href="https://github.com/brume-app/brume"
+            >View on GitHub</a
+          >
+        </div>
+        <footer class="footer">
+          <p>
+            Brume<br />
+            <a href="https://github.com/brume-app/brume">GitHub</a>
+          </p>
+          <p class="credit">
+            Caspar David Friedrich,<br />The Monk by the Sea, 1808 to 1810
+          </p>
+        </footer>
+      </section>
+    </main>
+  </body>
+</html>

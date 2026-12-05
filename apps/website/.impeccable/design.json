@@ -1,0 +1,510 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T18:05:19+00:00",
+  "title": "Design System: Brume",
+  "extensions": {
+    "colorMeta": {
+      "rocher": {
+        "role": "primary",
+        "displayName": "Rock Ink",
+        "canonical": "#100e13",
+        "tonalRamp": [
+          "#0b0b0d",
+          "#262427",
+          "#434145",
+          "#626066",
+          "#838187",
+          "#a6a4a9",
+          "#cac8cc",
+          "#efeef1"
+        ]
+      },
+      "ciel": {
+        "role": "secondary",
+        "displayName": "Fog Sky",
+        "canonical": "#cfd3e2",
+        "tonalRamp": [
+          "#0a0b0f",
+          "#23252b",
+          "#3f424a",
+          "#5e616c",
+          "#7e828e",
+          "#a2a5af",
+          "#c6c9d1",
+          "#edeef4"
+        ]
+      },
+      "fond": {
+        "role": "neutral",
+        "displayName": "Pale Paper",
+        "canonical": "#eef0f4",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242527",
+          "#414244",
+          "#606164",
+          "#818286",
+          "#a4a5a8",
+          "#c8c9cb",
+          "#eeeef0"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "White Surface",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "sur-image": {
+        "role": "neutral",
+        "displayName": "On-Image White",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "texte-doux": {
+        "role": "neutral",
+        "displayName": "Soft Text",
+        "canonical": "#4f5560",
+        "tonalRamp": [
+          "#090b0e",
+          "#22252a",
+          "#3e424a",
+          "#5c616c",
+          "#7d838d",
+          "#a0a5ae",
+          "#c5c9d0",
+          "#eceff4"
+        ]
+      },
+      "texte-doux-sombre": {
+        "role": "neutral",
+        "displayName": "Soft Text on Ink",
+        "canonical": "#a3a9b4",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#23252a",
+          "#3e4249",
+          "#5c616a",
+          "#7d838c",
+          "#a1a5ad",
+          "#c6c9d0",
+          "#eceef3"
+        ]
+      },
+      "trait": {
+        "role": "neutral",
+        "displayName": "Light Trait",
+        "canonical": "#c9cdd6",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#232529",
+          "#404247",
+          "#5e6168",
+          "#7f828a",
+          "#a2a5ab",
+          "#c7c9ce",
+          "#edeef2"
+        ]
+      },
+      "trait-sombre": {
+        "role": "neutral",
+        "displayName": "Dark Trait",
+        "canonical": "#2f2e36",
+        "tonalRamp": [
+          "#0b0b0d",
+          "#252429",
+          "#424147",
+          "#616068",
+          "#82818a",
+          "#a5a4ab",
+          "#c9c8ce",
+          "#eeeef2"
+        ]
+      },
+      "voile": {
+        "role": "neutral",
+        "displayName": "Veil",
+        "canonical": "rgb(16 14 19 / 0.36)",
+        "tonalRamp": [
+          "rgb(16 14 19 / 0.12)",
+          "rgb(16 14 19 / 0.20)",
+          "rgb(16 14 19 / 0.28)",
+          "rgb(16 14 19 / 0.36)",
+          "rgb(16 14 19 / 0.44)",
+          "rgb(16 14 19 / 0.52)",
+          "rgb(16 14 19 / 0.60)",
+          "rgb(16 14 19 / 0.68)"
+        ]
+      },
+      "voile-leger": {
+        "role": "neutral",
+        "displayName": "Light Veil",
+        "canonical": "rgb(16 14 19 / 0.28)",
+        "tonalRamp": [
+          "rgb(16 14 19 / 0.12)",
+          "rgb(16 14 19 / 0.20)",
+          "rgb(16 14 19 / 0.28)",
+          "rgb(16 14 19 / 0.36)",
+          "rgb(16 14 19 / 0.44)",
+          "rgb(16 14 19 / 0.52)",
+          "rgb(16 14 19 / 0.60)",
+          "rgb(16 14 19 / 0.68)"
+        ]
+      },
+      "type-texte": {
+        "role": "tertiary",
+        "displayName": "String Blue",
+        "canonical": "#4a6a8e",
+        "tonalRamp": [
+          "#040c16",
+          "#172637",
+          "#2e445c",
+          "#476484",
+          "#6785a7",
+          "#8fa8c4",
+          "#b8cbe2",
+          "#e4f0fe"
+        ]
+      },
+      "type-nombre": {
+        "role": "tertiary",
+        "displayName": "Number Umber",
+        "canonical": "#8a5b2c",
+        "tonalRamp": [
+          "#150800",
+          "#351f08",
+          "#5a3a1a",
+          "#81572d",
+          "#a4784e",
+          "#c29d7b",
+          "#e1c3a9",
+          "#feebd9"
+        ]
+      },
+      "type-booleen": {
+        "role": "tertiary",
+        "displayName": "Boolean Violet",
+        "canonical": "#6a5a86",
+        "tonalRamp": [
+          "#0d0815",
+          "#282035",
+          "#463c5a",
+          "#675981",
+          "#887aa4",
+          "#aa9ec1",
+          "#cdc4e0",
+          "#f1ebfe"
+        ]
+      },
+      "type-date": {
+        "role": "tertiary",
+        "displayName": "Date Mauve",
+        "canonical": "#85506a",
+        "tonalRamp": [
+          "#14060d",
+          "#351c28",
+          "#593547",
+          "#805067",
+          "#a47189",
+          "#c297aa",
+          "#e0becd",
+          "#fee7f1"
+        ]
+      },
+      "type-json": {
+        "role": "tertiary",
+        "displayName": "JSON Teal",
+        "canonical": "#2f6670",
+        "tonalRamp": [
+          "#010e11",
+          "#0f292e",
+          "#23484f",
+          "#396a73",
+          "#5b8c95",
+          "#86adb5",
+          "#b1cfd5",
+          "#def3f7"
+        ]
+      },
+      "type-enum": {
+        "role": "tertiary",
+        "displayName": "Enum Olive",
+        "canonical": "#6e6328",
+        "tonalRamp": [
+          "#0e0b00",
+          "#2a2509",
+          "#4a421b",
+          "#6c622e",
+          "#8d834f",
+          "#aea67c",
+          "#d0caa9",
+          "#f3efd9"
+        ]
+      },
+      "type-relation": {
+        "role": "tertiary",
+        "displayName": "Relation Green",
+        "canonical": "#3e6b54",
+        "tonalRamp": [
+          "#030e08",
+          "#152a1f",
+          "#2b4a3a",
+          "#436b56",
+          "#648d77",
+          "#8dae9c",
+          "#b6d1c2",
+          "#e2f4e9"
+        ]
+      },
+      "personne-1": {
+        "role": "tertiary",
+        "displayName": "Collaborator Red",
+        "canonical": "#b0482c",
+        "tonalRamp": [
+          "#1c0300",
+          "#441205",
+          "#6f2815",
+          "#9d4027",
+          "#c36249",
+          "#de8d77",
+          "#f8b7a6",
+          "#ffe9e3"
+        ]
+      },
+      "personne-2": {
+        "role": "tertiary",
+        "displayName": "Collaborator Blue",
+        "canonical": "#2d5fa0",
+        "tonalRamp": [
+          "#010b1d",
+          "#0d2544",
+          "#20426f",
+          "#35629d",
+          "#5684c2",
+          "#81a7db",
+          "#aeccf4",
+          "#e4f0ff"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Section titles of the voice and ink bands."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Title inside a veil panel on a painting."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "The Brume wordmark in the nav."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text and index-row terms."
+      },
+      "body-small": {
+        "displayName": "Body small",
+        "purpose": "Veil panel sentence, nav links, captions, index detail."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Button text."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Painting credits, footer, node text."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Code blocks on ink."
+      },
+      "code-small": {
+        "displayName": "Code small",
+        "purpose": "Node rows, field types, name tags, routes."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Pill hover (0.2s) and the hero drawing entrance."
+      },
+      {
+        "name": "draw",
+        "value": "stroke-dasharray 400, stroke-dashoffset 400 to 0, 1.4s ease-out, 0.3s delay, once",
+        "purpose": "Hero connectors draw themselves on load; skipped under prefers-reduced-motion."
+      },
+      {
+        "name": "appear",
+        "value": "opacity 0 to 1, 0.6s ease-out, 0.2s delay, once",
+        "purpose": "Connector dots fade in on load; skipped under prefers-reduced-motion."
+      },
+      {
+        "name": "drift",
+        "value": "translate(46px, -18px), 7s ease-in-out, infinite alternate",
+        "purpose": "Collaborator cursor drift on the canvas demo; skipped under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "desktop",
+        "value": "1041px"
+      },
+      {
+        "name": "board-scroll",
+        "value": "1180px"
+      },
+      {
+        "name": "stack-ink",
+        "value": "1040px"
+      },
+      {
+        "name": "small",
+        "value": "760px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "White pill on a painting or the nav; the only pill on the page.",
+      "html": "<div class=\"ds-on-painting\"><a class=\"ds-pill\" href=\"#\">View on GitHub</a></div>",
+      "css": ".ds-on-painting{background:#3a4250;padding:24px;} .ds-pill{display:inline-flex;align-items:center;height:34px;padding:0 16px;border-radius:999px;background:var(--sur-image, #ffffff);color:var(--rocher, #100e13);font-family:var(--sans, 'Geist', system-ui, sans-serif);font-weight:500;font-size:13px;text-decoration:none;white-space:nowrap;transition:background-color .2s cubic-bezier(0.16,1,0.3,1);} .ds-pill:hover{background:var(--ciel, #cfd3e2);} .ds-pill:focus-visible{outline:2px solid var(--rocher, #100e13);outline-offset:0;}"
+    },
+    {
+      "name": "Primary Button on Light",
+      "kind": "button",
+      "refersTo": "button-primary-ink",
+      "description": "Ink pill for the builder primary action inside the canvas demo.",
+      "html": "<span class=\"ds-pill-ink\">Export project</span>",
+      "css": ".ds-pill-ink{display:inline-flex;align-items:center;height:26px;padding:0 12px;border-radius:999px;background:var(--rocher, #100e13);color:var(--sur-image, #ffffff);font-family:var(--sans, 'Geist', system-ui, sans-serif);font-weight:500;font-size:12px;}"
+    },
+    {
+      "name": "Veil Panel",
+      "kind": "card",
+      "refersTo": "veil-panel",
+      "description": "Framed veil panel holding headline text on a painting.",
+      "html": "<div class=\"ds-on-painting\"><div class=\"ds-frame\"><h2>Brume</h2><p>A short sentence that says what the product does.</p><p class=\"ds-status\">Early development. Not usable yet.</p><a class=\"ds-pill\" href=\"#\">View on GitHub</a></div></div>",
+      "css": ".ds-on-painting{background:#3a4250;padding:24px;} .ds-frame{display:flex;flex-direction:column;gap:16px;width:min(340px,100%);padding:18px 20px 22px;border:1px solid var(--sur-image, #ffffff);background:var(--voile, rgb(16 14 19 / 0.36));color:var(--sur-image, #ffffff);font-family:var(--sans, 'Geist', system-ui, sans-serif);} .ds-frame h2{margin:0;font-weight:500;font-size:30px;line-height:1;letter-spacing:-0.03em;} .ds-frame p{margin:0;font-size:13px;line-height:1.4;} .ds-frame .ds-status{margin-top:-8px;} .ds-pill{align-self:flex-start;display:inline-flex;align-items:center;height:34px;padding:0 16px;border-radius:999px;background:var(--sur-image, #ffffff);color:var(--rocher, #100e13);font-weight:500;font-size:13px;text-decoration:none;} .ds-pill:hover{background:var(--ciel, #cfd3e2);} .ds-pill:focus-visible{outline:2px solid var(--rocher, #100e13);outline-offset:0;}"
+    },
+    {
+      "name": "Navigation",
+      "kind": "nav",
+      "refersTo": "veil-chip",
+      "description": "Wordmark and anchors in a veil chip over the hero painting, pill on the right.",
+      "html": "<div class=\"ds-on-painting\"><nav class=\"ds-nav\"><div class=\"ds-nav-links\"><a class=\"ds-wordmark\" href=\"#\">Brume</a><a href=\"#\">Product</a><a href=\"#\">Canvas</a><a href=\"#\">Export</a></div><a class=\"ds-pill\" href=\"#\">View on GitHub</a></nav></div>",
+      "css": ".ds-on-painting{background:#3a4250;padding:18px 14px;} .ds-nav{display:flex;justify-content:space-between;align-items:center;gap:16px;font-family:var(--sans, 'Geist', system-ui, sans-serif);font-size:13px;color:var(--sur-image, #ffffff);} .ds-nav-links{display:flex;gap:28px;align-items:center;padding:6px 10px;background:var(--voile, rgb(16 14 19 / 0.36));} .ds-nav-links a{color:inherit;text-decoration:none;text-underline-offset:3px;text-decoration-thickness:1px;} .ds-nav-links a:hover{text-decoration:underline;} .ds-nav-links a:focus-visible{outline:2px solid currentColor;outline-offset:2px;} .ds-wordmark{font-weight:500;font-size:15px;} .ds-pill{display:inline-flex;align-items:center;height:34px;padding:0 16px;border-radius:999px;background:var(--sur-image, #ffffff);color:var(--rocher, #100e13);font-weight:500;font-size:13px;text-decoration:none;} .ds-pill:hover{background:var(--ciel, #cfd3e2);} .ds-pill:focus-visible{outline:2px solid var(--rocher, #100e13);outline-offset:0;}"
+    },
+    {
+      "name": "Line Node",
+      "kind": "custom",
+      "refersTo": "line-node",
+      "description": "Data model drawn in 1px white line over a painting, joined by Bezier connectors.",
+      "html": "<div class=\"ds-on-painting\"><svg class=\"ds-wires\" viewBox=\"0 0 320 120\" width=\"320\" height=\"120\"><path d=\"M161 60 C 200 60, 200 20, 239 20\"/><circle cx=\"161\" cy=\"60\" r=\"3\"/><circle cx=\"239\" cy=\"20\" r=\"3\"/></svg><div class=\"ds-line-node\"><div class=\"ds-ln-head\"><span>User</span><span>model</span></div><div class=\"ds-ln-row\"><span>email</span><span>string</span></div><div class=\"ds-ln-row\"><span>createdAt</span><span>date</span></div></div></div>",
+      "css": ".ds-on-painting{background:#3a4250;position:relative;padding:24px;height:168px;} .ds-wires{position:absolute;left:24px;top:24px;overflow:visible;} .ds-wires path{fill:none;stroke:var(--sur-image, #ffffff);stroke-width:1;} .ds-wires circle{fill:var(--sur-image, #ffffff);} .ds-line-node{position:absolute;left:24px;top:54px;width:160px;border:1px solid var(--sur-image, #ffffff);background:var(--voile-leger, rgb(16 14 19 / 0.28));color:var(--sur-image, #ffffff);font-family:var(--sans, 'Geist', system-ui, sans-serif);font-size:12px;} .ds-ln-head,.ds-ln-row{display:flex;justify-content:space-between;gap:16px;} .ds-ln-head{padding:8px 10px;} .ds-ln-head span:first-child{font-weight:500;} .ds-ln-row{padding:6px 10px;border-top:1px solid rgb(255 255 255 / 0.6);font-family:var(--mono, 'Geist Mono', ui-monospace, monospace);font-size:11px;}"
+    },
+    {
+      "name": "Canvas Node",
+      "kind": "card",
+      "refersTo": "canvas-node",
+      "description": "Model node on the canvas demo with typed fields and a collaborator selection.",
+      "html": "<div class=\"ds-board\"><div class=\"ds-node\"><svg class=\"ds-corners\" viewBox=\"0 0 220 108\" preserveAspectRatio=\"none\"><path d=\"M0 8 V0 H8 M212 0 H220 V8 M0 100 V108 H8 M212 108 H220 V100\"/></svg><span class=\"ds-tag\">Lina</span><div class=\"ds-node-head\"><span>Product</span><span>model</span></div><div class=\"ds-node-row\"><span>price</span><span class=\"ds-t\" style=\"color:var(--type-nombre,#8a5b2c)\">number</span></div><div class=\"ds-node-row\"><span>details</span><span class=\"ds-t\" style=\"color:var(--type-json,#2f6670)\">json</span></div></div></div>",
+      "css": ".ds-board{background:var(--fond, #eef0f4);padding:48px 24px 24px;} .ds-node{position:relative;width:200px;border:1px solid var(--rocher, #100e13);background:var(--surface, #ffffff);color:var(--rocher, #100e13);font-family:var(--sans, 'Geist', system-ui, sans-serif);font-size:12px;} .ds-node-head{display:flex;justify-content:space-between;padding:8px 10px;} .ds-node-head span:first-child{font-weight:500;} .ds-node-head span:last-child{color:var(--texte-doux, #4f5560);} .ds-node-row{display:flex;justify-content:space-between;align-items:center;height:24px;padding:0 10px;border-top:1px solid var(--trait, #c9cdd6);font-family:var(--mono, 'Geist Mono', ui-monospace, monospace);font-size:11px;} .ds-t::before{content:'';display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:currentColor;} .ds-corners{position:absolute;left:-7px;top:-7px;width:214px;height:calc(100% + 14px);overflow:visible;pointer-events:none;} .ds-corners path{fill:none;stroke:var(--personne-2, #2d5fa0);stroke-width:1;vector-effect:non-scaling-stroke;} .ds-tag{position:absolute;left:-6px;top:-30px;display:inline-flex;align-items:center;height:20px;padding:0 6px;background:var(--personne-2, #2d5fa0);color:var(--sur-image, #ffffff);font-family:var(--mono, 'Geist Mono', ui-monospace, monospace);font-size:11px;}"
+    },
+    {
+      "name": "Index Rows",
+      "kind": "custom",
+      "refersTo": "index-row",
+      "description": "Ruled definition list for features in the voice band.",
+      "html": "<dl class=\"ds-index\"><div class=\"ds-row\"><dt>Feature</dt><dd>A sentence that describes the feature.</dd><dd class=\"ds-detail\"><code>technical detail</code></dd></div><div class=\"ds-row\"><dt>Feature</dt><dd>A sentence that describes the feature.</dd><dd class=\"ds-detail\"><code>technical detail</code></dd></div></dl>",
+      "css": ".ds-index{margin:0;border-bottom:1px solid var(--rocher, #100e13);font-family:var(--sans, 'Geist', system-ui, sans-serif);font-size:16px;line-height:1.5;color:var(--rocher, #100e13);background:var(--surface, #ffffff);} .ds-row{display:grid;grid-template-columns:160px 1fr 1fr;gap:24px;padding:20px 0;border-top:1px solid var(--rocher, #100e13);} .ds-row dt{font-weight:500;} .ds-row dd{margin:0;} .ds-detail{font-size:13px;color:var(--texte-doux, #4f5560);} .ds-detail code{font-family:var(--mono, 'Geist Mono', ui-monospace, monospace);}"
+    },
+    {
+      "name": "Code Block on Ink",
+      "kind": "custom",
+      "refersTo": "code-block",
+      "description": "Plain exported code on the ink band, 1px framed, square.",
+      "html": "<div class=\"ds-ink\"><pre class=\"ds-code\"><code><span class=\"ds-comment\">// a code sample</span>\nconst example = {\n  key: \"value\",\n};</code></pre></div>",
+      "css": ".ds-ink{background:var(--rocher, #100e13);padding:24px;} .ds-code{margin:0;padding:20px 24px;border:1px solid var(--fond, #eef0f4);color:var(--fond, #eef0f4);font-family:var(--mono, 'Geist Mono', ui-monospace, monospace);font-size:13px;line-height:1.6;overflow-x:auto;} .ds-comment{color:var(--texte-doux-sombre, #a3a9b4);}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Drawing on the Fog",
+    "overview": "Brume draws a backend in thin white line over a Caspar David Friedrich painting. The paintings are the only imagery: public-domain, full-bleed, shown untouched. Over them sit 1px white traits, 6px dots and Bezier connectors that read as a data model sketched on the fog. White text never sits on the bare painting; it sits on a dark translucent veil, framed by the same 1px white line.\n\nBetween the paintings the page drops to flat paper, sky and ink sampled from the Wanderer: a white voice section with ruled index rows, a sky-blue band holding a square-cornered canvas demo, an ink band holding plain code. Density is low and type is quiet, Geist at two weights, Geist Mono for anything that is code. Depth comes from the painting against the veil against the line, never from shadows, blur, filters or CSS gradients.\n\nThe system rejects the SaaS hero of headline, gradient and screenshot card. The canvas itself, drawn in the same line language, is the proof.",
+    "keyCharacteristics": [
+      "Friedrich paintings full-bleed and untouched, with a painting credit on the image.",
+      "1px line as the only structural device: node borders, connectors, rules, frames.",
+      "Dark veil behind every run of white text on a painting.",
+      "Square corners everywhere; the pill belongs to the primary button, circles to dots.",
+      "Geist 400/500 and Geist Mono; no third weight, no third family.",
+      "Flat: no shadow, no blur, no filter, no gradient."
+    ],
+    "rules": [
+      {
+        "name": "The Veil Rule",
+        "body": "White text on a painting always sits on the veil (`voile`). Line nodes in the drawing use the lighter veil (`voile-leger`). The veil is local to the text; it never covers the whole painting.",
+        "section": "colors"
+      },
+      {
+        "name": "The Sampled Palette Rule",
+        "body": "The identity is ink, sky, paper and white. New hue enters only as canvas semantics (a field type or a collaborator), never as a brand accent.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Weights Rule",
+        "body": "Geist runs at 400 and 500 only. Hierarchy comes from size and space, not from bold.",
+        "section": "typography"
+      },
+      {
+        "name": "The Code Is Mono Rule",
+        "body": "Field names, field types, routes, file trees and collaborator tags are set in Geist Mono. Prose never is, and a status line is prose.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Fog Rule",
+        "body": "The fog lives in the painting, not in CSS. Never blur, dim, tint or filter a painting, and never add a shadow to lift an element; frame it with a 1px line instead.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** show Friedrich paintings full-bleed with `object-fit: cover` and credit them on the image (Caption, on a veil chip).",
+      "**Do** put every run of white text on a painting on the veil (`voile`), and frame headline text in a veil panel with a 1px white border.",
+      "**Do** draw structure in 1px lines: white on paintings, ink on light surfaces, `trait` for inner dividers.",
+      "**Do** end every connector with a dot at both ends, and keep connectors as cubic Bezier curves.",
+      "**Do** set code names, field types and routes in Geist Mono; keep status lines in Geist, as prose.",
+      "**Do** keep page margins at 24px and use the 4/8/12/16/24/48/72 spacing scale.",
+      "**Do** stop all decorative motion under `prefers-reduced-motion`."
+    ],
+    "donts": [
+      "**Don't** blur, tint, dim or filter a painting; never lay a full-bleed overlay on it.",
+      "**Don't** use `box-shadow`, `filter`, `backdrop-filter` or CSS gradients.",
+      "**Don't** round a corner. The pill is for the primary button only; circles are for dots only.",
+      "**Don't** use a Geist weight other than 400 or 500.",
+      "**Don't** add a brand accent hue; hue is only for field types and collaborators on the canvas.",
+      "**Don't** place white text directly on a painting without the veil."
+    ]
+  }
+}
