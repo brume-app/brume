@@ -1,7 +1,10 @@
+import type { Field, FieldType, Model } from '@brume/shared';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { useReactFlow } from '@xyflow/react';
 
-/** Supported field types for model fields. */
+export type { Field as ModelField, FieldType } from '@brume/shared';
+
+/** Field types available in the model editor. */
 export const FIELD_TYPES = [
   'string',
   'number',
@@ -9,87 +12,143 @@ export const FIELD_TYPES = [
   'date',
   'json',
   'enum',
-] as const;
+] as const satisfies readonly FieldType[];
 
-/** A field type supported by the model editor. */
-export type FieldType = (typeof FIELD_TYPES)[number];
+type StringField = Extract<Field, { type: 'string' }>;
 
-/**
- * A single field defined inside a model.
- *
- * @remarks
- * The field shape matches the canvas editor contract until the shared exchange
- * format is finalized by the generator work.
- */
-export type ModelField = {
-  id: string;
-  name: string;
-  type: FieldType;
-  required: boolean;
-  unique: boolean;
-  defaultValue: string;
-};
+/** Data carried by a model node, matching the shared project format. */
+export type ModelNodeData = Model;
 
-/**
- * Data carried by a model node in the canvas.
- *
- * @remarks
- * The model name is shown in the node title and the field list defines the
- * structure we will eventually align with the shared generator contract.
- */
-export type ModelNodeData = {
-  label: string;
-  fields: ModelField[];
-};
-
-/**
- * A model block node rendered on the canvas.
- *
- * @remarks
- * The node type is intentionally specific to the canvas feature so the builder
- * can evolve independently from the shared generator schema before the final
- * exchange format is merged.
- */
+/** A model block node rendered on the canvas. */
 export type ModelNode = Node<ModelNodeData, 'model'>;
 
-/**
- * Creates a model field with the editor defaults and optional overrides.
- */
+/** Creates a model field with the shared string-field shape. */
 export function createField(
-  overrides: Partial<Omit<ModelField, 'id'>> = {},
-): ModelField {
+  overrides: Partial<Omit<StringField, 'id'>> = {},
+): StringField {
   return {
     id: crypto.randomUUID(),
     name: 'newField',
     type: 'string',
     required: false,
     unique: false,
-    defaultValue: '',
     ...overrides,
   };
 }
 
-/**
- * Visual editor for a model and its fields.
- *
- * @remarks
- * This is the first editable form for the model block, allowing users to add,
- * remove and configure the fields that the generator will later consume.
- */
+function changeFieldType(field: Field, type: FieldType): Field {
+  const shared = {
+    id: field.id,
+    name: field.name,
+    required: field.required,
+    unique: field.unique,
+  };
+
+  switch (type) {
+    case 'string':
+    case 'number':
+    case 'boolean':
+    case 'date':
+    case 'json':
+      return { ...shared, type };
+    case 'enum':
+      return { ...shared, type, enumValues: ['VALUE'] };
+  }
+}
+
+function fieldDefaultValue(field: Field): string {
+  if (field.defaultValue === undefined) {
+    return '';
+  }
+
+  if (field.type === 'json') {
+    return JSON.stringify(field.defaultValue) ?? '';
+  }
+
+  return String(field.defaultValue);
+}
+
+function updateDefaultValue(field: Field, value: string): Field {
+  const shared = {
+    id: field.id,
+    name: field.name,
+    required: field.required,
+    unique: field.unique,
+  };
+
+  switch (field.type) {
+    case 'string':
+      return value === ''
+        ? { ...shared, type: field.type }
+        : { ...shared, type: field.type, defaultValue: value };
+    case 'number': {
+      if (value === '') return { ...shared, type: field.type };
+      const numberValue = Number(value);
+      return Number.isFinite(numberValue)
+        ? { ...shared, type: field.type, defaultValue: numberValue }
+        : field;
+    }
+    case 'boolean':
+      return value === ''
+        ? { ...shared, type: field.type }
+        : { ...shared, type: field.type, defaultValue: value === 'true' };
+    case 'date':
+      return value === ''
+        ? { ...shared, type: field.type }
+        : { ...shared, type: field.type, defaultValue: value };
+    case 'json':
+      if (value === '') return { ...shared, type: field.type };
+      try {
+        return {
+          ...shared,
+          type: field.type,
+          defaultValue: JSON.parse(value) as Exclude<
+            Extract<Field, { type: 'json' }>['defaultValue'],
+            undefined
+          >,
+        };
+      } catch {
+        return field;
+      }
+    case 'enum':
+      return value === ''
+        ? { ...field, defaultValue: undefined }
+        : { ...field, defaultValue: value };
+  }
+}
+
+function updateEnumValues(
+  field: Extract<Field, { type: 'enum' }>,
+  value: string,
+) {
+  const enumValues = value
+    .split(',')
+    .map((enumValue) => enumValue.trim())
+    .filter(Boolean);
+
+  return {
+    ...field,
+    enumValues,
+    defaultValue: enumValues.includes(field.defaultValue ?? '')
+      ? field.defaultValue
+      : undefined,
+  };
+}
+
+/** Editable model block whose data matches the shared project format. */
 export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
   const { updateNodeData } = useReactFlow<ModelNode>();
-  const fields = data.fields;
 
-  function updateFields(update: (currentFields: ModelField[]) => ModelField[]) {
+  function updateFields(update: (currentFields: Field[]) => Field[]) {
     updateNodeData(id, (node) => ({
       fields: update(node.data.fields),
     }));
   }
 
-  function updateField(fieldId: string, changes: Partial<ModelField>) {
+  function updateField(fieldId: string, update: (field: Field) => Field) {
     updateFields((currentFields) =>
       currentFields.map((field) =>
-        field.id === fieldId ? { ...field, ...changes } : field,
+        field.id === fieldId ? update(field) : field,
       ),
     );
   }
@@ -127,17 +186,31 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
             color: '#0f172a',
           }}
         >
-          {data.label}
+          <input
+            aria-label="Model name"
+            className="nodrag"
+            value={data.name}
+            onChange={(event) =>
+              updateNodeData(id, { name: event.target.value })
+            }
+            style={{
+              padding: 0,
+              border: 0,
+              background: 'transparent',
+              color: 'inherit',
+              font: 'inherit',
+            }}
+          />
         </div>
 
         <div style={{ padding: '8px 12px 12px' }}>
-          {fields.length === 0 ? (
+          {data.fields.length === 0 ? (
             <div style={{ color: '#64748b', padding: '8px 0' }}>
               No fields yet
             </div>
           ) : (
             <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
-              {fields.map((field) => (
+              {data.fields.map((field) => (
                 <li
                   key={field.id}
                   style={{
@@ -156,7 +229,10 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                       aria-label="Field name"
                       value={field.name}
                       onChange={(event) =>
-                        updateField(field.id, { name: event.target.value })
+                        updateField(field.id, (currentField) => ({
+                          ...currentField,
+                          name: event.target.value,
+                        }))
                       }
                       style={{ padding: '6px 8px' }}
                     />
@@ -171,9 +247,12 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                       aria-label="Field type"
                       value={field.type}
                       onChange={(event) =>
-                        updateField(field.id, {
-                          type: event.target.value as FieldType,
-                        })
+                        updateField(field.id, (currentField) =>
+                          changeFieldType(
+                            currentField,
+                            event.target.value as FieldType,
+                          ),
+                        )
                       }
                       style={{ padding: '6px 8px' }}
                     >
@@ -185,21 +264,91 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                     </select>
                   </label>
 
+                  {field.type === 'enum' && (
+                    <label
+                      style={{ display: 'grid', gap: '4px', fontSize: '12px' }}
+                    >
+                      <span>Enum values</span>
+                      <input
+                        aria-label="Enum values"
+                        className="nodrag"
+                        value={field.enumValues.join(', ')}
+                        onChange={(event) =>
+                          updateField(field.id, (currentField) =>
+                            currentField.type === 'enum'
+                              ? updateEnumValues(
+                                  currentField,
+                                  event.target.value,
+                                )
+                              : currentField,
+                          )
+                        }
+                        style={{ padding: '6px 8px' }}
+                      />
+                    </label>
+                  )}
+
                   <label
                     style={{ display: 'grid', gap: '4px', fontSize: '12px' }}
                   >
                     <span>Default</span>
-                    <input
-                      className="nodrag"
-                      aria-label="Field default"
-                      value={field.defaultValue}
-                      onChange={(event) =>
-                        updateField(field.id, {
-                          defaultValue: event.target.value,
-                        })
-                      }
-                      style={{ padding: '6px 8px' }}
-                    />
+                    {field.type === 'boolean' ? (
+                      <select
+                        aria-label="Field default"
+                        className="nodrag"
+                        value={fieldDefaultValue(field)}
+                        onChange={(event) =>
+                          updateField(field.id, (currentField) =>
+                            updateDefaultValue(
+                              currentField,
+                              event.target.value,
+                            ),
+                          )
+                        }
+                        style={{ padding: '6px 8px' }}
+                      >
+                        <option value="">No default</option>
+                        <option value="true">true</option>
+                        <option value="false">false</option>
+                      </select>
+                    ) : field.type === 'enum' ? (
+                      <select
+                        aria-label="Field default"
+                        className="nodrag"
+                        value={fieldDefaultValue(field)}
+                        onChange={(event) =>
+                          updateField(field.id, (currentField) =>
+                            updateDefaultValue(
+                              currentField,
+                              event.target.value,
+                            ),
+                          )
+                        }
+                        style={{ padding: '6px 8px' }}
+                      >
+                        <option value="">No default</option>
+                        {field.enumValues.map((enumValue) => (
+                          <option key={enumValue} value={enumValue}>
+                            {enumValue}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        className="nodrag"
+                        aria-label="Field default"
+                        value={fieldDefaultValue(field)}
+                        onChange={(event) =>
+                          updateField(field.id, (currentField) =>
+                            updateDefaultValue(
+                              currentField,
+                              event.target.value,
+                            ),
+                          )
+                        }
+                        style={{ padding: '6px 8px' }}
+                      />
+                    )}
                   </label>
 
                   <div
@@ -217,9 +366,10 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                         type="checkbox"
                         checked={field.required}
                         onChange={(event) =>
-                          updateField(field.id, {
+                          updateField(field.id, (currentField) => ({
+                            ...currentField,
                             required: event.target.checked,
-                          })
+                          }))
                         }
                       />
                       Required
@@ -236,9 +386,10 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                         type="checkbox"
                         checked={field.unique}
                         onChange={(event) =>
-                          updateField(field.id, {
+                          updateField(field.id, (currentField) => ({
+                            ...currentField,
                             unique: event.target.checked,
-                          })
+                          }))
                         }
                       />
                       Unique

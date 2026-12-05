@@ -14,7 +14,7 @@ import {
 import '@xyflow/react/dist/style.css';
 import { ModelBlock, type ModelNode } from '../model-block/ModelBlock';
 import { BLOCK_DRAG_TYPE, BlockPalette } from './BlockPalette';
-import { createModelNode } from './nodeFactory';
+import { createNewModelNode } from './modelFactory';
 import {
   createRelationEdge,
   RelationEdge,
@@ -44,7 +44,10 @@ function CanvasContent() {
   }
 
   function addModelNode(position: XYPosition) {
-    setNodes((currentNodes) => [...currentNodes, createModelNode(position)]);
+    setNodes((currentNodes) => [
+      ...currentNodes,
+      createNewModelNode(currentNodes.length + 1, position),
+    ]);
   }
 
   function handleCreateBlock(type: 'model') {
@@ -56,7 +59,7 @@ function CanvasContent() {
       const index = currentNodes.length;
       return [
         ...currentNodes,
-        createModelNode({
+        createNewModelNode(index + 1, {
           x: 80 + (index % 4) * 320,
           y: 80 + Math.floor(index / 4) * 220,
         }),
