@@ -19,7 +19,15 @@ if (result.ok) {
 }
 ```
 
-`generate` is the only export, with its types:
+To check a project without generating its files, `validate` returns the same issues:
+
+```ts
+import { validate } from '@brume/generator';
+
+const issues = validate(project); // [] when the project can be generated
+```
+
+The package exports `generate`, `validate` and these types:
 
 | Type              | Content                                                                                                            |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -30,7 +38,7 @@ if (result.ok) {
 - **An invalid project is a result, not an exception.** Every issue is returned at once, so the canvas can show each one on its block.
 - **The project must already match `projectSchema`.** The canvas and the API check the shape of each item; the generator checks what the schema cannot: how items fit together.
 - **The output is deterministic.** The same project always gives the same files, byte for byte, sorted by path.
-- **It runs in Node and in the browser.** The canvas calls `generate` to show the issues on the blocks (#44). Only the tests use Node APIs.
+- **It runs in Node and in the browser** ([ADR-012](../../docs/adr/012-generator-runtime.md)). After each change, the canvas checks the project with `projectSchema`, then `validate`, to show the issues on the blocks (#44), and loads `generate` only for the preview of the generated API (#51). `apps/api` checks the saved project again when it exports, and has the final say. Only the tests use Node APIs.
 
 ## Pipeline
 
