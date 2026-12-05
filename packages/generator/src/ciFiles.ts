@@ -21,7 +21,8 @@ on:
 
 concurrency:
   group: ci-\${{ github.ref }}
-  cancel-in-progress: true
+  # A new push cancels the run of the previous one on a pull request, never on main
+  cancel-in-progress: \${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -37,9 +38,9 @@ jobs:
           persist-credentials: false
       - uses: ${SETUP_NODE_ACTION}
         with:
-          node-version: ${NODE_VERSION}
+          node-version: '${NODE_VERSION}'
       - run: npm install
-      # Checks the Prisma schema and generates the client the code imports
+      # Checks the Prisma schema and generates the Prisma client
       - run: npx prisma generate
       # Compiles TypeScript, which also checks the types
       - run: npm run build
@@ -68,8 +69,8 @@ jobs:
  *
  * @remarks
  * On every pull request and every push to `main`, the `Build` job installs
- * the dependencies, generates the Prisma client and compiles the code, and
- * the `Docker` job starts the stack with `docker compose up --build --wait`
+ * the dependencies, generates the Prisma client and compiles the code. In
+ * parallel, the `Docker` job starts the stack with `docker compose up --build --wait`
  * and checks that `GET /health` answers. It uses `npm install`, not `npm ci`,
  * because the project has no lockfile.
  *

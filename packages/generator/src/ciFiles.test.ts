@@ -64,6 +64,12 @@ describe('ciFiles', () => {
     expect(permissions).toEqual({ contents: 'read' });
   });
 
+  it('cancels a run in progress only on pull requests', () => {
+    expect(workflowContent()).toContain(
+      "cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
+    );
+  });
+
   it('gives every job a runner and a timeout', () => {
     for (const {
       'runs-on': runsOn,
