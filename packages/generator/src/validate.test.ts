@@ -222,7 +222,7 @@ describe('validate default values', () => {
         required: false,
         unique: false,
         defaultValue: {
-          theme: { name: nul },
+          theme: { name: nul, 'k\u0000': 1, 'x\ud800': 2 },
           tags: ['ok', loneSurrogate],
           'key\u0000': 1,
         },
@@ -239,6 +239,16 @@ describe('validate default values', () => {
 
     expect(validate(project)).toEqual([
       { path: at('theme', 'name'), message: nulMessage },
+      {
+        path: at('theme', 'k\u0000'),
+        message:
+          'A key of the default value contains a NUL character, which PostgreSQL cannot store',
+      },
+      {
+        path: at('theme', 'x\ud800'),
+        message:
+          'A key of the default value contains a broken Unicode character (an unpaired surrogate), which Prisma rejects',
+      },
       { path: at('tags', 1), message: surrogateMessage },
       {
         path: at('key\u0000'),
