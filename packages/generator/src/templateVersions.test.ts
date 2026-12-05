@@ -19,13 +19,18 @@ function baseImages(dockerfile: string): string[] {
   );
 }
 
-/** The actions of a workflow, as `owner/repo` mapped to `@<sha> # <version>`. */
-function actions(workflow: string): Map<string, string> {
-  return new Map(
-    [...workflow.matchAll(/^\s*-?\s*uses:\s*([^@\s]+)(@.+?)\s*$/gm)].map(
-      ([, name = '', pin = '']) => [name, pin],
-    ),
-  );
+/**
+ * The actions of a workflow, as `owner/repo` mapped to every
+ * `@<sha> # <version>` it is pinned to, one per `uses:` line.
+ */
+function actions(workflow: string): Map<string, string[]> {
+  const pins = new Map<string, string[]>();
+  for (const [, name = '', pin = ''] of workflow.matchAll(
+    /^\s*-?\s*uses:\s*([^@\s]+)(@.+?)\s*$/gm,
+  )) {
+    pins.set(name, [...(pins.get(name) ?? []), pin]);
+  }
+  return pins;
 }
 
 /** The content of the generated file at `path`. */
@@ -94,11 +99,16 @@ describe('template versions', () => {
     const generatedActions = actions(generatedFile('.github/workflows/ci.yml'));
 
     expect(generatedActions.size).toBeGreaterThan(0);
-    for (const [name, pin] of generatedActions) {
+    for (const [name, pins] of generatedActions) {
       expect(
-        repoActions.get(name),
+        repoActions.has(name),
+        `No ${name} in .github/workflows/ci.yml`,
+      ).toBe(true);
+      // Every use of the action, in the repo and in the template, has one pin
+      expect(
+        new Set([...(repoActions.get(name) ?? []), ...pins]),
         `Update ${name} in packages/generator/src/ciFiles.ts to match .github/workflows/ci.yml`,
-      ).toBe(pin);
+      ).toEqual(new Set(pins.slice(0, 1)));
     }
   });
 });
