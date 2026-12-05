@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import { existsSync } from 'node:fs';
 
 const envFile = new URL('.env', import.meta.url);
@@ -16,6 +16,8 @@ export default defineConfig({
             'packages/*/src/**/*.test.ts',
             'scripts/**/*.test.mjs',
           ],
+          // End-to-end tests need Docker: they run with pnpm test:e2e.
+          exclude: [...configDefaults.exclude, '**/*.e2e.test.ts'],
         },
       },
     ],
