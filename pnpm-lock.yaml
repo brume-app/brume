@@ -255,6 +255,9 @@ importers:
 
   apps/builder:
     dependencies:
+      '@brume/generator':
+        specifier: workspace:*
+        version: link:../../packages/generator
       '@brume/shared':
         specifier: workspace:*
         version: link:../../packages/shared
