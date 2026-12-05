@@ -49,9 +49,10 @@ See the [API README](apps/api/README.md) for the database workflow.
 
 ### `pnpm install` fails with `Permission denied`
 
-On Linux, this happens when the stack ran before `pnpm install`, for example on a first run with Docker only. Docker then creates each `node_modules` folder it mounts (`x-app` in `docker-compose.yml`) as an empty folder owned by `root`, and you cannot write into it. The folders are empty, so you can remove them yourself, then install again:
+On Linux, this happens when the stack ran before `pnpm install`, for example on a first run with Docker only. Docker then creates each `node_modules` folder it mounts (`x-app` in `docker-compose.yml`) as an empty folder owned by `root`, and you cannot write into it. The folders are empty, so you can remove them yourself, then install again. Stop the stack first: while it runs, removing a folder detaches the container's own `node_modules`, and the container then loads the dependencies of your machine.
 
 ```sh
+docker compose down
 rmdir node_modules apps/api/node_modules apps/api/src/generated \
   apps/builder/node_modules packages/generator/node_modules \
   packages/shared/node_modules
