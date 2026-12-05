@@ -20,8 +20,8 @@ const PRISMA_TYPES = {
 
 /**
  * Writes the Prisma schema of a project: the PostgreSQL datasource, the
- * `prisma-client` generator, one model per project model, then one enum per
- * `enum` field.
+ * `prisma-client` generator of an ESM client, one model per project model,
+ * then one enum per `enum` field.
  *
  * @remarks
  * Each model starts with the primary key `id`, a UUID v7, followed by the
@@ -54,6 +54,8 @@ export function prismaSchema(project: ProjectModel): string {
       alignColumns([
         ['provider', '=', '"prisma-client"'],
         ['output', '=', '"../src/generated/prisma"'],
+        ['moduleFormat', '=', '"esm"'],
+        ['importFileExtension', '=', '"js"'],
       ]),
     ),
     block('datasource db', alignColumns([['provider', '=', '"postgresql"']])),
