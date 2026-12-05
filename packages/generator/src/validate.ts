@@ -39,12 +39,18 @@ interface LinkedRelation {
 }
 
 /**
- * Checks that a project is consistent before generation.
+ * Checks that a project is consistent before generation, without generating
+ * any file.
  *
  * @remarks
- * The project must already match `projectSchema`: this only checks what the
- * schema cannot, across items. Each issue points to the item to change, and
- * names the other side when two items collide. The checks are:
+ * `generate` runs it first and returns its issues, if any. The builder runs it
+ * alone after each change to show the issues on the canvas, and `apps/api`
+ * runs it again on the saved project before an export (ADR-012).
+ *
+ * The project must already match `projectSchema`, so check it with
+ * `projectSchema` first: this only checks what the schema cannot, across
+ * items. Each issue points to the item to change, and names the other side
+ * when two items collide. The checks are:
  *
  * - Two items (models, fields, relations) with the same `id`.
  * - A relation whose `from` or `to` is not a model id.
@@ -71,6 +77,7 @@ interface LinkedRelation {
  *   `A_b_c_key` is both the unique key of field `c` of `A_b` and of field
  *   `b_c` of `A`.
  *
+ * @param project - The project document, already checked with `projectSchema`.
  * @returns Every issue found, or an empty array if the project is valid.
  */
 export function validate(project: Project): GenerationIssue[] {

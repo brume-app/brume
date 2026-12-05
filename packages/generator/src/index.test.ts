@@ -1,6 +1,6 @@
 import { blogProject, shopProject } from '@brume/shared/fixtures';
 import { describe, expect, it, vi } from 'vitest';
-import { generate } from './index';
+import { generate, validate as validateFromEntry } from './index';
 import { validate } from './validate';
 
 vi.mock('./validate', { spy: true });
@@ -41,5 +41,22 @@ describe('generate', () => {
     const result = await generate(blogProject);
 
     expect(result).toEqual({ ok: false, issues });
+  });
+});
+
+describe('validate', () => {
+  it('is exported from the package entry and finds the issues generate returns', async () => {
+    const project = {
+      ...blogProject,
+      models: [
+        ...blogProject.models,
+        { id: 'user-2', name: 'User', fields: [] },
+      ],
+    };
+
+    const issues = validateFromEntry(project);
+
+    expect(issues).not.toEqual([]);
+    expect(await generate(project)).toEqual({ ok: false, issues });
   });
 });

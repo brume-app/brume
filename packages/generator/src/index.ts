@@ -5,6 +5,7 @@ import type { GenerateResult } from './types';
 import { validate } from './validate';
 
 export type { GeneratedFile, GenerateResult, GenerationIssue } from './types';
+export { validate };
 
 /**
  * Generates the backend code of a Brume project.
