@@ -11,7 +11,7 @@
   "dependencies": {
     "@brume/generator": "workspace:*",
     "@brume/shared": "workspace:*",
-    "@xyflow/react": "^12.12.1",
+    "@xyflow/react": "^13.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
@@ -23,6 +23,6 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "jsdom": "^31.0.1",
-    "vite": "^8.3.8"
+    "vite": "^8.4.0"
   }
 }
