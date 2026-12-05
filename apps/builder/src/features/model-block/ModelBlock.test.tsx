@@ -44,6 +44,33 @@ describe('ModelBlock', () => {
     expect(screen.getByText('No fields yet')).toBeInTheDocument();
   });
 
+  it('shows validation controls for string and number fields', () => {
+    renderModelBlock([
+      {
+        id: 'field-1',
+        name: 'name',
+        type: 'string',
+        required: false,
+        unique: false,
+        defaultValue: '',
+      },
+      {
+        id: 'field-2',
+        name: 'age',
+        type: 'number',
+        required: false,
+        unique: false,
+      },
+    ]);
+
+    expect(screen.getByLabelText('Minimum length')).toBeInTheDocument();
+    expect(screen.getByLabelText('Maximum length')).toBeInTheDocument();
+    expect(screen.getByLabelText('Regular expression')).toBeInTheDocument();
+    expect(screen.getByLabelText('Minimum value')).toBeInTheDocument();
+    expect(screen.getByLabelText('Maximum value')).toBeInTheDocument();
+    expect(screen.getByLabelText('Soft delete')).toHaveClass('nodrag');
+  });
+
   it('renders the field names when a model has fields', () => {
     renderModelBlock([
       {
