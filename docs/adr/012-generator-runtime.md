@@ -18,7 +18,7 @@ No ADR says where `packages/generator` runs. ADR-007, ADR-009 and ADR-010 descri
 
 Option 3.
 
-**The generator is a pure library.** It takes a project and returns files or issues. Its source code uses no Node API: no Node built-in module and no Node global such as `process` or `Buffer`. Text inside templates is output, not code, so a template may contain `process.env`. Its tests may use Node. Two guards enforce this: the source is type-checked without the Node types and the tests with them, and a lint rule rejects Node built-in modules and globals in the source, outside the test files.
+**The generator is a pure library.** It takes a project and returns files or issues. Its source code uses no Node API: no Node built-in module and no Node global such as `process` or `Buffer`. Text inside templates is output, not code, so a template may contain `process.env`. Its tests may use Node. Two guards will enforce this, added after this ADR: the source is type-checked without the Node types and the tests with them, and a lint rule rejects Node built-in modules and globals in the source, outside the test files. Until then, nothing checks it.
 
 **The builder runs it for live feedback.** It imports `validate` to show the issues on the blocks. `validate` expects a project that already matches `projectSchema`, and the document can be invalid while the user types (ADR-011). So the builder checks the snapshot with `projectSchema` first, and runs `validate` only when it passes. Both kinds of issues point to an item by its path, so both can be shown on the block they concern. The builder loads `generate` only on demand, in a separate chunk, when the user opens the preview of the generated API.
 
