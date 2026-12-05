@@ -185,6 +185,103 @@ describe('validate enum values', () => {
   });
 });
 
+describe('validate default values', () => {
+  const nul = 'a\u0000b';
+  const loneSurrogate = 'x\ud800';
+  const nulMessage =
+    'The default value contains a NUL character, which PostgreSQL cannot store';
+  const surrogateMessage =
+    'The default value contains a broken Unicode character (an unpaired surrogate), which Prisma rejects';
+
+  it.each([
+    ['a NUL character', nul, nulMessage],
+    ['a broken Unicode character', loneSurrogate, surrogateMessage],
+  ])('reports a string default with %s', (_case, defaultValue, message) => {
+    const project = variant(blogProject, (copy) => {
+      copy.models[1].fields[1] = {
+        id: 'post-content',
+        name: 'content',
+        type: 'string',
+        required: false,
+        unique: false,
+        defaultValue,
+      };
+    });
+
+    expect(validate(project)).toEqual([
+      { path: ['models', 1, 'fields', 1, 'defaultValue'], message },
+    ]);
+  });
+
+  it('reports them anywhere in a JSON default, keys included', () => {
+    const project = variant(shopProject, (copy) => {
+      copy.models[1].fields[1] = {
+        id: 'profile-preferences',
+        name: 'preferences',
+        type: 'json',
+        required: false,
+        unique: false,
+        defaultValue: {
+          theme: { name: nul, 'k\u0000': 1, 'x\ud800': 2 },
+          tags: ['ok', loneSurrogate],
+          'key\u0000': 1,
+        },
+      };
+    });
+    const at = (...rest: (string | number)[]) => [
+      'models',
+      1,
+      'fields',
+      1,
+      'defaultValue',
+      ...rest,
+    ];
+
+    expect(validate(project)).toEqual([
+      { path: at('theme', 'name'), message: nulMessage },
+      {
+        path: at('theme', 'k\u0000'),
+        message:
+          'A key of the default value contains a NUL character, which PostgreSQL cannot store',
+      },
+      {
+        path: at('theme', 'x\ud800'),
+        message:
+          'A key of the default value contains a broken Unicode character (an unpaired surrogate), which Prisma rejects',
+      },
+      { path: at('tags', 1), message: surrogateMessage },
+      {
+        path: at('key\u0000'),
+        message:
+          'A key of the default value contains a NUL character, which PostgreSQL cannot store',
+      },
+    ]);
+  });
+
+  it('accepts emoji and other well-formed characters', () => {
+    const project = variant(shopProject, (copy) => {
+      copy.models[1].fields[0] = {
+        id: 'profile-bio',
+        name: 'bio',
+        type: 'string',
+        required: false,
+        unique: false,
+        defaultValue: 'ok 👍 é 日本',
+      };
+      copy.models[1].fields[1] = {
+        id: 'profile-preferences',
+        name: 'preferences',
+        type: 'json',
+        required: false,
+        unique: false,
+        defaultValue: { mood: '👍', 日本: ['é'] },
+      };
+    });
+
+    expect(validate(project)).toEqual([]);
+  });
+});
+
 describe('validate model and enum names', () => {
   it('reports two models with the same name ignoring case', () => {
     const project = variant(blogProject, (copy) => {
