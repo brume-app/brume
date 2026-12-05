@@ -6,6 +6,10 @@ overrides:
   # Temporary: @prisma/config pins a vulnerable effect (GHSA-7589-6fvf-x4pw).
   # Remove once prisma ships a patched effect, see #137.
   'effect@<3.22.1': ^3.22.1
+  # eslint and foreground-child (via prisma) accept cross-spawn 7.0.x, so a
+  # lockfile update can resolve a version vulnerable to GHSA-ghv9-86vm-4v8m
+  # again, see #161. Remove once both require cross-spawn >=7.1.0.
+  'cross-spawn@>=7.0.0 <7.1.0': ^7.1.0
 
 allowBuilds:
   '@prisma/engines': false
