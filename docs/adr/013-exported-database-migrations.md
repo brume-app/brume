@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-04
-- **Deciders:** @Enzo-MAILLEFER
+- **Deciders:** @Enzo-MAILLEFER, @VictorJacquinotFega
 
 ## Context and problem
 
