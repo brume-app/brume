@@ -13,7 +13,7 @@ import {
   type XYPosition,
   type Connection,
 } from '@xyflow/react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import '@xyflow/react/dist/style.css';
 import { ModelBlock, type ModelNode } from '../model-block/ModelBlock';
 import { BLOCK_DRAG_TYPE, BlockPalette } from './BlockPalette';
@@ -66,6 +66,7 @@ function CanvasContent() {
   );
   const [nodes, setNodes] = useNodesState<ModelNode>(projectNodes);
   const [edges, setEdges] = useEdgesState<RelationEdgeModel>(projectEdges);
+  const pointerDraggingNodeIds = useRef(new Set<string>());
 
   useEffect(() => {
     setNodes((currentNodes) => {
@@ -143,9 +144,23 @@ function CanvasContent() {
   }
 
   function handleNodesChange(changes: NodeChangeset<ModelNode>) {
+    const nodeChanges = changes.toArray();
     setNodes((currentNodes) => changes.applyTo(currentNodes));
-    for (const change of changes.toArray()) {
-      if (change.type === 'remove') store.deleteModel(change.id);
+    for (const change of nodeChanges) {
+      if (change.type === 'remove') {
+        pointerDraggingNodeIds.current.delete(change.id);
+        store.deleteModel(change.id);
+      } else if (change.type === 'position') {
+        if (change.dragging === true) {
+          pointerDraggingNodeIds.current.add(change.id);
+        } else if (
+          change.dragging === false &&
+          change.position &&
+          !pointerDraggingNodeIds.current.has(change.id)
+        ) {
+          store.updateLayouts({ [change.id]: change.position });
+        }
+      }
     }
   }
 
@@ -164,6 +179,19 @@ function CanvasContent() {
     store.updateLayouts(
       Object.fromEntries(draggedNodes.map((node) => [node.id, node.position])),
     );
+    for (const node of draggedNodes) {
+      pointerDraggingNodeIds.current.delete(node.id);
+    }
+  }
+
+  function handleNodeDragStart(
+    _event: MouseEvent | TouchEvent,
+    _node: ModelNode,
+    draggedNodes: ModelNode[],
+  ) {
+    for (const node of draggedNodes) {
+      pointerDraggingNodeIds.current.add(node.id);
+    }
   }
 
   function handleShortcuts(event: KeyboardEvent) {
@@ -202,6 +230,7 @@ function CanvasContent() {
         edges={edges}
         onEdgesChange={handleEdgesChange}
         onConnect={handleConnect}
+        onNodeDragStart={handleNodeDragStart}
         onNodeDragStop={handleNodeDragStop}
         edgeTypes={edgeTypes}
       >

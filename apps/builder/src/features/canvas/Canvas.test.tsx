@@ -34,6 +34,48 @@ describe('Canvas', () => {
     );
   });
 
+  it('keeps keyboard-moved blocks in their project position after editing', async () => {
+    const user = userEvent.setup();
+    render(<Canvas />);
+
+    await user.click(screen.getByRole('button', { name: 'Model' }));
+    const node = screen.getByRole('group');
+    const originalTransform = node.style.transform;
+
+    await new Promise((resolve) => setTimeout(resolve, 550));
+    fireEvent.click(node);
+    node.focus();
+    fireEvent.keyDown(node, { key: 'ArrowRight' });
+
+    await waitFor(() =>
+      expect(node.style.transform).not.toBe(originalTransform),
+    );
+    const movedTransform = node.style.transform;
+
+    await new Promise((resolve) => setTimeout(resolve, 550));
+    await user.clear(screen.getByRole('textbox', { name: 'Model name' }));
+    await user.type(
+      screen.getByRole('textbox', { name: 'Model name' }),
+      'Renamed model',
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText('Renamed model')).toBeInTheDocument(),
+    );
+    expect(node.style.transform).toBe(movedTransform);
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Model name' })).toHaveValue(
+        'New model',
+      ),
+    );
+    expect(node.style.transform).toBe(movedTransform);
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(node.style.transform).toBe(originalTransform));
+  });
+
   it('adds a model block when dropping it from the palette', () => {
     render(<Canvas />);
 
