@@ -1,10 +1,13 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { ReactFlowProvider, type NodeProps } from '@xyflow/react';
 import { describe, expect, it } from 'vitest';
 import type { Field } from '@brume/shared';
 import { ProjectStore } from '../canvas/projectStore';
-import { ProjectStoreContext } from '../canvas/projectStoreContext';
+import {
+  ProjectStoreContext,
+  useProjectSnapshot,
+} from '../canvas/projectStoreContext';
 import { ModelBlock, type ModelNode } from './ModelBlock';
 
 function renderModelBlock(fields: Field[] = []) {
@@ -15,31 +18,34 @@ function renderModelBlock(fields: Field[] = []) {
     relations: [],
     layout: { 'model-1': { x: 0, y: 0 } },
   });
-  const props: NodeProps<ModelNode> = {
-    id: 'model-1',
-    type: 'model',
-    data: {
-      model: store.getSnapshot().models[0],
-    },
-    width: 180,
-    height: 120,
-    dragging: false,
-    zIndex: 0,
-    selectable: true,
-    deletable: true,
-    selected: false,
-    draggable: true,
-    isConnectable: true,
-    positionAbsoluteX: 0,
-    positionAbsoluteY: 0,
-  };
+  function ModelBlockHarness() {
+    const project = useProjectSnapshot(store);
+    const props: NodeProps<ModelNode> = {
+      id: 'model-1',
+      type: 'model',
+      data: { model: project.models[0] },
+      width: 180,
+      height: 120,
+      dragging: false,
+      zIndex: 0,
+      selectable: true,
+      deletable: true,
+      selected: false,
+      draggable: true,
+      isConnectable: true,
+      positionAbsoluteX: 0,
+      positionAbsoluteY: 0,
+    };
+
+    return <ModelBlock {...props} />;
+  }
 
   return {
     store,
     ...render(
       <ProjectStoreContext.Provider value={store}>
         <ReactFlowProvider>
-          <ModelBlock {...props} />
+          <ModelBlockHarness />
         </ReactFlowProvider>
       </ProjectStoreContext.Provider>,
     ),
@@ -52,6 +58,70 @@ describe('ModelBlock', () => {
 
     expect(screen.getByDisplayValue('NewModel')).toBeInTheDocument();
     expect(screen.getByText('No fields yet')).toBeInTheDocument();
+  });
+
+  it('shows validation controls for string and number fields', () => {
+    renderModelBlock([
+      {
+        id: 'field-1',
+        name: 'name',
+        type: 'string',
+        required: false,
+        unique: false,
+        defaultValue: '',
+      },
+      {
+        id: 'field-2',
+        name: 'age',
+        type: 'number',
+        required: false,
+        unique: false,
+      },
+    ]);
+
+    expect(screen.getByLabelText('Minimum length')).toBeInTheDocument();
+    expect(screen.getByLabelText('Maximum length')).toBeInTheDocument();
+    expect(screen.getByLabelText('Regular expression')).toBeInTheDocument();
+    expect(screen.getByLabelText('Minimum value')).toBeInTheDocument();
+    expect(screen.getByLabelText('Maximum value')).toBeInTheDocument();
+    expect(screen.getByLabelText('Soft delete')).toHaveClass('nodrag');
+  });
+
+  it('persists validation rules and soft-delete settings through the store', async () => {
+    const user = userEvent.setup();
+    const { store } = renderModelBlock([
+      {
+        id: 'field-name',
+        name: 'name',
+        type: 'string',
+        required: false,
+        unique: false,
+      },
+      {
+        id: 'field-age',
+        name: 'age',
+        type: 'number',
+        required: false,
+        unique: false,
+      },
+    ]);
+
+    await user.type(screen.getByLabelText('Minimum length'), '3');
+    await user.type(screen.getByLabelText('Maximum length'), '12');
+    fireEvent.change(screen.getByLabelText('Regular expression'), {
+      target: { value: '^[A-Z]+$' },
+    });
+    await user.type(screen.getByLabelText('Minimum value'), '-2');
+    await user.type(screen.getByLabelText('Maximum value'), '100');
+    await user.click(screen.getByLabelText('Soft delete'));
+
+    expect(store.getSnapshot().models[0]).toMatchObject({ softDelete: true });
+    expect(store.getSnapshot().models[0].fields[0]).toMatchObject({
+      validation: { minLength: 3, maxLength: 12, pattern: '^[A-Z]+$' },
+    });
+    expect(store.getSnapshot().models[0].fields[1]).toMatchObject({
+      validation: { min: -2, max: 100 },
+    });
   });
 
   it('renders the field names when a model has fields', () => {
@@ -119,7 +189,7 @@ describe('ModelBlock', () => {
     expect(store.getSnapshot().models[0].fields[0]).not.toHaveProperty(
       'defaultValue',
     );
-    expect(input).toHaveValue('');
+    await waitFor(() => expect(input).toHaveValue(''));
 
     await user.clear(input);
     expect(input).toHaveValue('');

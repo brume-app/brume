@@ -173,13 +173,22 @@ export class ProjectStore {
    * @param modelId - Id of the model to update.
    * @param changes - Model properties to update.
    */
-  updateModel(modelId: string, changes: Partial<Pick<Model, 'name'>>) {
-    // Model-name changes arrive per keystroke; let Yjs group the edit.
-    this.doc.transact(() => {
+  updateModel(
+    modelId: string,
+    changes: Partial<Pick<Model, 'name' | 'softDelete'>>,
+  ) {
+    const update = () => {
       const model = this.findModel(modelId);
       if (!model) return;
       if (changes.name !== undefined) model.set('name', changes.name);
-    });
+      if ('softDelete' in changes) {
+        if (changes.softDelete === undefined) model.delete('softDelete');
+        else model.set('softDelete', changes.softDelete);
+      }
+    };
+
+    if ('softDelete' in changes) this.transactUndoable(update);
+    else this.doc.transact(update);
   }
 
   /**
@@ -237,6 +246,24 @@ export class ProjectStore {
         if (changes.type !== undefined) {
           field.set('type', changes.type);
           if (changes.type !== 'enum') field.delete('enumValues');
+          const validation = field.get('validation') as
+            Record<string, unknown> | undefined;
+          const allowedValidationKeys =
+            changes.type === 'string'
+              ? ['minLength', 'maxLength', 'pattern']
+              : changes.type === 'number'
+                ? ['min', 'max']
+                : [];
+          const compatibleValidation = Object.fromEntries(
+            Object.entries(validation ?? {}).filter(([key]) =>
+              allowedValidationKeys.includes(key),
+            ),
+          );
+          if (Object.keys(compatibleValidation).length > 0) {
+            field.set('validation', compatibleValidation);
+          } else {
+            field.delete('validation');
+          }
           if ('defaultValue' in changes) {
             if (changes.defaultValue === undefined)
               field.delete('defaultValue');
@@ -367,6 +394,9 @@ export class ProjectStore {
     const map = new Y.Map<unknown>();
     map.set('id', model.id);
     map.set('name', model.name);
+    if (model.softDelete !== undefined) {
+      map.set('softDelete', model.softDelete);
+    }
     const fields = new Y.Array<Y.Map<unknown>>();
     fields.push(model.fields.map((field) => this.fieldToMap(field)));
     map.set('fields', fields);
@@ -386,6 +416,9 @@ export class ProjectStore {
     if (field.type === 'enum' && 'enumValues' in field) {
       map.set('enumValues', field.enumValues);
     }
+    if ('validation' in field && field.validation !== undefined) {
+      map.set('validation', field.validation);
+    }
     return map;
   }
 
@@ -404,6 +437,9 @@ export class ProjectStore {
       return {
         id: model.get('id') as string,
         name: model.get('name') as string,
+        ...(model.get('softDelete') !== undefined
+          ? { softDelete: model.get('softDelete') as boolean }
+          : {}),
         fields: fields.map((field) => this.fieldFromMap(field)),
       };
     }) as Model[];
@@ -438,6 +474,7 @@ export class ProjectStore {
       unique: field.get('unique') as boolean,
     };
     const defaultValue = field.get('defaultValue');
+    const validation = field.get('validation');
 
     if (type === 'enum') {
       return {
@@ -453,6 +490,14 @@ export class ProjectStore {
       return {
         ...base,
         type,
+        ...(validation !== undefined
+          ? {
+              validation: validation as Extract<
+                Field,
+                { type: 'number' }
+              >['validation'],
+            }
+          : {}),
         ...(defaultValue !== undefined
           ? { defaultValue: defaultValue as number }
           : {}),
@@ -486,6 +531,14 @@ export class ProjectStore {
     return {
       ...base,
       type: 'string',
+      ...(validation !== undefined
+        ? {
+            validation: validation as Extract<
+              Field,
+              { type: 'string' }
+            >['validation'],
+          }
+        : {}),
       ...(typeof defaultValue === 'string' ? { defaultValue } : {}),
     };
   }
