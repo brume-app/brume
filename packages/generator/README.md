@@ -195,3 +195,13 @@ pnpm exec vitest run packages/generator
 ```
 
 No database is needed. The tests run the Prisma CLI of the same version as `apps/api` in temporary folders under `node_modules/.cache`, where the generated config can load `prisma/config`. The folders are deleted afterwards.
+
+### End-to-end test
+
+```sh
+pnpm test:e2e
+```
+
+`src/export.e2e.test.ts` generates the export of `blogProject`, writes it to a temporary folder and starts it with `docker compose up --build --wait`. It then checks that every model of the Prisma schema has a table and that `GET /health` answers `{ "status": "ok" }`. It needs Docker running, and `pnpm test` skips it. The stack gets its own Compose project name and free host ports, so it does not clash with the Brume stack. Afterwards, the containers, the volume, the image and the folder are removed.
+
+To keep the stack running, for a demo or to see why the test fails, run `BRUME_E2E_KEEP=1 pnpm test:e2e`. The test prints the folder, the URL of the server and the command that stops the stack.
