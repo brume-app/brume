@@ -34,6 +34,7 @@ describe('export of blogProject, started with docker compose', () => {
   const projectName = `brume-e2e-${randomUUID().slice(0, 8)}`;
   let folder: string | undefined;
   let files: GeneratedFile[] = [];
+  let isUpAttempted = false;
 
   /**
    * Runs `docker compose` on the exported folder. Variables of `.env.example`
@@ -85,7 +86,7 @@ describe('export of blogProject, started with docker compose', () => {
    * the compose file, so a `COMPOSE_FILE` set on this machine cannot change it.
    */
   const stopCommand = () =>
-    `cd ${folder} && docker compose -f docker-compose.yml --project-name ${projectName} down --volumes --rmi local`;
+    `cd '${folder}' && docker compose -f docker-compose.yml --project-name ${projectName} down --volumes --rmi local`;
 
   beforeAll(async () => {
     const result = await generate(blogProject);
@@ -102,6 +103,7 @@ describe('export of blogProject, started with docker compose', () => {
       await writeFile(join(folder, file.path), file.content);
     }
 
+    isUpAttempted = true;
     try {
       await compose(
         ['up', '--build', '--wait', '--wait-timeout', '300'],
@@ -118,6 +120,10 @@ describe('export of blogProject, started with docker compose', () => {
 
   afterAll(async () => {
     if (!folder) {
+      return;
+    }
+    if (!isUpAttempted) {
+      await rm(folder, { recursive: true, force: true });
       return;
     }
     if (isKeepingStack) {
