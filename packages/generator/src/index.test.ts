@@ -9,28 +9,25 @@ describe('generate', () => {
   it.each([
     ['blog', blogProject],
     ['shop', shopProject],
-  ])('generates the %s sample project', async (_name, project) => {
-    const result = await generate(project);
+  ])(
+    'outputs the Prisma, server and Docker files of the %s sample project, sorted by path',
+    async (_name, project) => {
+      const result = await generate(project);
 
-    expect(result.ok).toBe(true);
-  });
-
-  it('outputs the Prisma, server and Docker files, sorted by path', async () => {
-    const result = await generate(blogProject);
-
-    expect(result.ok && result.files.map((file) => file.path)).toEqual([
-      '.dockerignore',
-      '.env.example',
-      '.gitignore',
-      'Dockerfile',
-      'docker-compose.yml',
-      'package.json',
-      'prisma.config.ts',
-      'prisma/schema.prisma',
-      'src/server.ts',
-      'tsconfig.json',
-    ]);
-  });
+      expect(result.ok && result.files.map((file) => file.path)).toEqual([
+        '.dockerignore',
+        '.env.example',
+        '.gitignore',
+        'Dockerfile',
+        'docker-compose.yml',
+        'package.json',
+        'prisma.config.ts',
+        'prisma/schema.prisma',
+        'src/server.ts',
+        'tsconfig.json',
+      ]);
+    },
+  );
 
   it('returns the issues instead of files when the project is invalid', async () => {
     const issues = [
