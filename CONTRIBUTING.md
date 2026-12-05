@@ -80,7 +80,7 @@ The reviewer gives a first response within 48 hours.
 ## Tests
 
 - Unit tests sit next to the code they test, in `*.test.ts` or `*.test.tsx` files, and run with `pnpm test`. CI runs them on every pull request, with coverage.
-- End-to-end tests sit in `*.e2e.test.ts` files and run with `pnpm test:e2e`. They need Docker running. The current one turns a fixture project into a backend and starts it with Docker Compose, so run it when you change the generator or the fixtures. CI runs it on every pull request. See the [generator README](packages/generator/README.md#end-to-end-test).
+- End-to-end tests sit in `*.e2e.test.ts` files under `packages/` and run with `pnpm test:e2e`. They need Docker running. The current one turns a fixture project into a backend and starts it with Docker Compose, so run it when you change the generator or the fixtures. CI runs it on every pull request. See the [generator README](packages/generator/README.md#end-to-end-test).
 
 ## Using AI tools
 
