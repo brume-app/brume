@@ -68,7 +68,7 @@ sequenceDiagram
   User->>Exported: docker compose up --build
 ```
 
-Today the user draws on the canvas and the API saves projects, but the builder does not call the API yet and there is no export endpoint. Only `generate` runs, in the tests of the generator, which check the files it returns.
+Today the user draws on the canvas and the API saves projects, but the builder does not call the API yet and there is no export endpoint. The generator runs only in its own tests: they check the files it returns, and an end-to-end test starts the export of a sample project with `docker compose` and checks that it has a table for every model and that `GET /health` answers.
 
 ## Exported backend
 
@@ -95,11 +95,11 @@ flowchart LR
 
 ## Environments
 
-| Environment | Runs                                                                                                                                  | Source                                        |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Local       | `docker compose up` at the root: `postgres`, `migrate` (applies the API migrations, then exits), `api` and `builder`, with hot reload | [README](../../README.md)                     |
-| CI          | GitHub Actions on every pull request: lint, format, types, tests with coverage, build, lockfile sources                               | `.github/workflows/ci.yml`                    |
-| Staging     | Planned: a self-hosted VPS with Docker Compose, deployed on every merge to `main`                                                     | [ADR-006](../adr/006-self-hosted-vps.md), #63 |
+| Environment | Runs                                                                                                                                                                | Source                                        |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Local       | `docker compose up` at the root: `postgres`, `migrate` (applies the API migrations, then exits), `api` and `builder`, with hot reload                               | [README](../../README.md)                     |
+| CI          | GitHub Actions on every pull request and every push to `main`: lint, format, types, tests with coverage, build, the end-to-end test of the export, lockfile sources | `.github/workflows/ci.yml`                    |
+| Staging     | Planned: a self-hosted VPS with Docker Compose, deployed on every merge to `main`                                                                                   | [ADR-006](../adr/006-self-hosted-vps.md), #63 |
 
 ## Decisions
 
