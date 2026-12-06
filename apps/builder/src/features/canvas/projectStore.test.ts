@@ -1,12 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import { ProjectStore } from './projectStore';
 
+const testRelation = {
+  id: 'relation-1',
+  from: 'model-1',
+  to: 'model-2',
+  kind: 'one-to-many' as const,
+};
+
 function createStore() {
   return new ProjectStore({
     version: 1,
     name: 'Test',
     models: [],
     relations: [],
+    layout: {},
+  });
+}
+
+function createRelationStore(relations = [testRelation]) {
+  return new ProjectStore({
+    version: 1,
+    name: 'Test',
+    models: [
+      { id: 'model-1', name: 'User', fields: [] },
+      { id: 'model-2', name: 'Post', fields: [] },
+    ],
+    relations,
     layout: {},
   });
 }
@@ -94,6 +114,32 @@ describe('ProjectStore', () => {
     store.undo();
 
     expect(store.getSnapshot().layout['model-1']).toEqual({ x: 100, y: 50 });
+  });
+
+  it('adds a relation', () => {
+    const store = createRelationStore([]);
+
+    store.addRelation(testRelation);
+
+    expect(store.getSnapshot().relations).toEqual([testRelation]);
+  });
+
+  it('updates a relation kind', () => {
+    const store = createRelationStore();
+
+    store.updateRelation('relation-1', 'many-to-many');
+
+    expect(store.getSnapshot().relations).toEqual([
+      { ...testRelation, kind: 'many-to-many' },
+    ]);
+  });
+
+  it('deletes a relation', () => {
+    const store = createRelationStore();
+
+    store.deleteRelation('relation-1');
+
+    expect(store.getSnapshot().relations).toEqual([]);
   });
 
   it('deletes layout and relations with their model', () => {
