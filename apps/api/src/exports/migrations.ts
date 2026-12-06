@@ -4,6 +4,7 @@ import {
   type GenerationIssue,
 } from '@brume/generator';
 import type { Field, Project } from '@brume/shared';
+import { type ExportChange, riskyChanges } from './changes.js';
 import {
   compareProjects,
   fieldOf,
@@ -55,6 +56,24 @@ export class ExportRefusedError extends Error {
 }
 
 /**
+ * Thrown when the user did not confirm every change that loses data, for
+ * example a change made after they read the list. Nothing can be exported.
+ */
+export class UnconfirmedChangesError extends Error {
+  constructor(readonly changes: ExportChange[]) {
+    super(`${changes.length} change(s) that lose data are not confirmed`);
+  }
+}
+
+/** What the user chose for an export, after reading its changes. */
+export interface ExportChoices {
+  /** The value of the existing rows for each field that needs one, by field id. */
+  values?: Readonly<Record<string, unknown>>;
+  /** The ids of the changes that lose data the user confirmed (see `riskyChanges`). */
+  confirmed?: readonly string[];
+}
+
+/**
  * Computes what an export of `project` adds to the migration history
  * (ADR-013): the migrations from the last export, with `prisma migrate diff`,
  * plus what Prisma cannot know, from the ids of the items.
@@ -71,6 +90,7 @@ export class ExportRefusedError extends Error {
  * - A field whose existing rows need a value (see `compareProjects`) is first
  *   added or kept optional. The rows where it is `NULL` get the value given
  *   for them, then `migrate diff` makes it required.
+ * - Every change that loses data (see `riskyChanges`) must be confirmed.
  * - Each migration is one transaction, so a failure leaves the database
  *   unchanged. Prisma's own `BEGIN` and `COMMIT`, written around some changes
  *   such as a removed enum value, are removed first: a nested `COMMIT` would
@@ -78,16 +98,18 @@ export class ExportRefusedError extends Error {
  *
  * @param previous - The last export, or `undefined` for the first one.
  * @param project - The saved project to export.
- * @param values - The value of the existing rows for each field that needs
- * one, by field id.
+ * @param choices - The values for the existing rows, and the confirmed
+ * changes.
  * @throws ProjectIssuesError when the generator refuses the project.
  * @throws ExportRefusedError when a value is missing or invalid, or a change
  * is refused.
+ * @throws UnconfirmedChangesError when a change that loses data is not
+ * confirmed.
  */
 export async function planExport(
   previous: ExportSnapshot | undefined,
   project: Project,
-  values: Readonly<Record<string, unknown>> = {},
+  { values = {}, confirmed = [] }: ExportChoices = {},
 ): Promise<ExportPlan> {
   const schema = await schemaOf(project);
 
@@ -103,6 +125,10 @@ export async function planExport(
     ...valueIssues(project, changes.neededValues, values),
   ];
   if (issues.length > 0) throw new ExportRefusedError(issues);
+  const unconfirmed = riskyChanges(previous.document, project).dataLoss.filter(
+    ({ id }) => !confirmed.includes(id),
+  );
+  if (unconfirmed.length > 0) throw new UnconfirmedChangesError(unconfirmed);
 
   const migrations: MigrationScript[] = [];
   let from = previous.schema;
