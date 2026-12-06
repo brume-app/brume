@@ -288,6 +288,7 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
             color: '#0f172a',
           }}
         >
+          <span>{data.model.name}</span>
           <input
             className="nodrag"
             aria-label="Model name"
