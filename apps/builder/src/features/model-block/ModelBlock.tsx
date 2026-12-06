@@ -80,6 +80,12 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
   }
 
   function defaultValueText(field: Field) {
+    if (field.type === 'boolean') {
+      return 'defaultValue' in field && field.defaultValue !== undefined
+        ? String(field.defaultValue)
+        : 'unset';
+    }
+
     return 'defaultValue' in field && field.defaultValue !== undefined
       ? String(field.defaultValue)
       : '';
@@ -103,7 +109,7 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
       }
     } else if (field.type === 'boolean') {
       updateField(field.id, {
-        defaultValue: value === 'true',
+        defaultValue: value === 'unset' ? undefined : value === 'true',
       } as Partial<Field>);
     } else if (field.type === 'string' || field.type === 'enum') {
       updateField(field.id, { defaultValue: value } as Partial<Field>);
@@ -224,19 +230,36 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                     style={{ display: 'grid', gap: '4px', fontSize: '12px' }}
                   >
                     <span>Default</span>
-                    <input
-                      className="nodrag"
-                      aria-label="Field default"
-                      value={
-                        field.type === 'number'
-                          ? (numberDrafts[field.id] ?? defaultValueText(field))
-                          : defaultValueText(field)
-                      }
-                      onChange={(event) =>
-                        updateDefaultValue(field, event.target.value)
-                      }
-                      style={{ padding: '6px 8px' }}
-                    />
+                    {field.type === 'boolean' ? (
+                      <select
+                        className="nodrag"
+                        aria-label="Field default"
+                        value={defaultValueText(field)}
+                        style={{ padding: '6px 8px' }}
+                        onChange={(event) =>
+                          updateDefaultValue(field, event.target.value)
+                        }
+                      >
+                        <option value="true">true</option>
+                        <option value="false">false</option>
+                        <option value="unset">unset</option>
+                      </select>
+                    ) : (
+                      <input
+                        className="nodrag"
+                        aria-label="Field default"
+                        value={
+                          field.type === 'number'
+                            ? (numberDrafts[field.id] ??
+                              defaultValueText(field))
+                            : defaultValueText(field)
+                        }
+                        onChange={(event) =>
+                          updateDefaultValue(field, event.target.value)
+                        }
+                        style={{ padding: '6px 8px' }}
+                      />
+                    )}
                   </label>
 
                   <div
