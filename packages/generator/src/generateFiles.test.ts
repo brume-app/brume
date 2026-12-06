@@ -213,8 +213,9 @@ describe('generateFiles', () => {
     const unaligned = `${datasource}model Item {\n  id String @id\n  name String\n}\n`;
 
     await Promise.all([
+      // Every schema error is P1012: the message proves it is the unknown type.
       expect(runPrisma(schemaOnly(invalid), 'validate')).rejects.toThrow(
-        /P1012/,
+        /Type "Strin" is neither a built-in type/,
       ),
       expect(
         runPrisma(schemaOnly(unaligned), 'format', '--check'),
