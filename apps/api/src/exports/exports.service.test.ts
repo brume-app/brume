@@ -133,6 +133,38 @@ describe('ExportsService', () => {
     ).toBeNull();
   });
 
+  it(
+    'refuses an export that misses a value for the existing rows, and records nothing',
+    async () => {
+      const id = await saved(blogProject);
+      const [first] = await exports.record(id);
+      const withNickname = structuredClone(blogProject);
+      withNickname.models[0].fields.push({
+        id: 'user-nickname',
+        name: 'nickname',
+        type: 'string',
+        required: true,
+        unique: false,
+      });
+      await save(id, withNickname);
+
+      const error = await exports.record(id).catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(UnprocessableEntityException);
+      expect(
+        (error as UnprocessableEntityException).getResponse(),
+      ).toMatchObject({
+        message: 'The export cannot keep the existing rows',
+        issues: [{ path: ['models', 0, 'fields', 2] }],
+      });
+      expect(await exports.record(id, { 'user-nickname': 'anon' })).toEqual([
+        first,
+        expect.objectContaining({ name: expect.stringMatching(/_update$/) }),
+      ]);
+    },
+    EXPORT_TIMEOUT_MS,
+  );
+
   it('answers 404 for an unknown project', async () => {
     await expect(exports.record(unknownId)).rejects.toBeInstanceOf(
       NotFoundException,
