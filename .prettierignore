@@ -2,3 +2,5 @@ node_modules
 dist
 coverage
 pnpm-lock.yaml
+# Snapshots hold the exact output of the generator
+packages/generator/src/__snapshots__
