@@ -71,6 +71,7 @@ pnpm install
 | `pnpm typecheck`    | Type-checks every package       |
 | `pnpm -r build`     | Builds every package            |
 | `pnpm test`         | Runs the tests                  |
+| `pnpm test:e2e`     | Runs the end-to-end tests       |
 
 ## Project structure
 
