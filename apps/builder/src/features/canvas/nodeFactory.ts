@@ -31,8 +31,8 @@ export function createModelNode(
 const GRID_COLUMNS = 3;
 const GRID_COLUMN_WIDTH = 360;
 const GRID_START = 80;
-const GRID_ROW_GAP = 40;
-const FALLBACK_NODE_HEIGHT = 220;
+const GRID_ROW_GAP = 48;
+const FALLBACK_NODE_HEIGHT = 320;
 
 function sortModelNodes(nodes: readonly ModelNode[]) {
   return [...nodes].sort((left, right) =>
