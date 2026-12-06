@@ -99,6 +99,8 @@ describe('template versions', () => {
     const generatedActions = actions(generatedFile('.github/workflows/ci.yml'));
 
     expect(generatedActions.size).toBeGreaterThan(0);
+    // Only the generated actions are checked: the generated CI uses npm and has
+    // fewer steps, so it needs only some of the actions of the repo CI
     for (const [name, pins] of generatedActions) {
       expect(
         repoActions.has(name),
