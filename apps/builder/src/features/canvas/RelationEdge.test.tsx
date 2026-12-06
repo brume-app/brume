@@ -104,4 +104,27 @@ describe('createRelationEdge', () => {
 
     expect(relationType).toHaveValue('many-to-many');
   });
+
+  it('shows a delete button outside the relation selector when selected', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <ReactFlowProvider>
+        <RelationHarness />
+      </ReactFlowProvider>,
+    );
+
+    const edgePath = container.querySelector('.react-flow__edge-path');
+    expect(edgePath).not.toBeNull();
+    await user.click(edgePath as SVGPathElement);
+
+    const deleteButton = await screen.findByRole('button', {
+      name: 'Delete edge',
+    });
+    expect(deleteButton).toHaveAttribute('title', 'Delete relation');
+
+    await user.click(deleteButton);
+    expect(
+      screen.queryByRole('combobox', { name: 'Relation type' }),
+    ).not.toBeInTheDocument();
+  });
 });

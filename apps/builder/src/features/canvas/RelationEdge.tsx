@@ -60,6 +60,7 @@ export function RelationEdge({
   targetY,
   targetPosition,
   data,
+  selected,
 }: EdgeProps<RelationEdgeModel>) {
   const { setEdges } = useReactFlow<ModelNode, RelationEdgeModel>();
   const [edgePath, labelX, labelY] = getBezierPath({
@@ -70,6 +71,7 @@ export function RelationEdge({
     targetY,
     targetPosition,
   });
+  const { deleteElements } = useReactFlow();
 
   function handleKindChange(event: React.ChangeEvent<HTMLSelectElement>) {
     const kind = event.target.value as RelationKind;
@@ -92,6 +94,33 @@ export function RelationEdge({
             pointerEvents: 'all',
           }}
         >
+          {selected && (
+            <button
+              type="button"
+              aria-label="Delete edge"
+              title="Delete relation"
+              onClick={() => deleteElements({ edges: [{ id }] })}
+              style={{
+                position: 'absolute',
+                top: '-20px',
+                left: '30px',
+                zIndex: 1,
+                width: '21px',
+                height: '21px',
+                padding: 0,
+                border: '1px solid #cbd5e1',
+                borderRadius: '50%',
+                background: '#ffffff',
+                color: '#64748b',
+                cursor: 'pointer',
+                fontSize: '18px',
+                lineHeight: '20px',
+                boxShadow: '0 2px 6px rgba(15, 23, 42, 0.12)',
+              }}
+            >
+              ×
+            </button>
+          )}
           <select
             aria-label="Relation type"
             className="nodrag nopan"
