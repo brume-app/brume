@@ -66,7 +66,7 @@ describe('template versions', () => {
     for (const image of generatedImages) {
       expect(
         image,
-        'Update the Node image in packages/generator/src/dockerFiles.ts to match the root Dockerfile',
+        'Update the Node image in packages/generator/src/dockerFiles.ts to match the root Dockerfile, then refresh src/__snapshots__/ci.yml with vitest -u',
       ).toBe(repoImage);
     }
   });
@@ -109,7 +109,7 @@ describe('template versions', () => {
       // Every use of the action, in the repo and in the template, has one pin
       expect(
         new Set([...(repoActions.get(name) ?? []), ...pins]),
-        `Update ${name} in packages/generator/src/ciFiles.ts to match .github/workflows/ci.yml`,
+        `Update ${name} in packages/generator/src/ciFiles.ts to match .github/workflows/ci.yml, then refresh src/__snapshots__/ci.yml with vitest -u`,
       ).toEqual(new Set(pins.slice(0, 1)));
     }
   });
