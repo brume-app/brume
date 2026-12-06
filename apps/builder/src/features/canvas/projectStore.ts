@@ -323,16 +323,20 @@ export class ProjectStore {
    * Updates one or more model positions as a single undo step.
    *
    * @param layout - Positions keyed by model id.
+   * @param separateUndoStep - Whether to isolate this update from adjacent edits.
    */
-  updateLayouts(layout: Record<string, Position>) {
-    this.transactUndoable(() => {
+  updateLayouts(layout: Record<string, Position>, separateUndoStep = true) {
+    const update = () => {
       for (const [modelId, position] of Object.entries(layout)) {
         const current = this.layout.get(modelId);
         if (current?.x !== position.x || current?.y !== position.y) {
           this.layout.set(modelId, position);
         }
       }
-    });
+    };
+
+    if (separateUndoStep) this.transactUndoable(update);
+    else this.doc.transact(update);
   }
 
   private transactUndoable(action: () => void) {

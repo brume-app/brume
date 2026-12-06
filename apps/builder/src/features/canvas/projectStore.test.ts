@@ -115,6 +115,24 @@ describe('ProjectStore', () => {
     expect(store.getSnapshot().layout['model-1']).toEqual({ x: 0, y: 0 });
   });
 
+  it('groups keyboard layout updates into one undo step', () => {
+    const store = new ProjectStore({
+      version: 1,
+      name: 'Test',
+      models: [{ id: 'model-1', name: 'User', fields: [] }],
+      relations: [],
+      layout: { 'model-1': { x: 0, y: 0 } },
+    });
+
+    store.updateLayouts({ 'model-1': { x: 5, y: 0 } }, false);
+    store.updateLayouts({ 'model-1': { x: 10, y: 0 } }, false);
+    store.updateLayouts({ 'model-1': { x: 10, y: 5 } }, false);
+
+    store.undo();
+
+    expect(store.getSnapshot().layout['model-1']).toEqual({ x: 0, y: 0 });
+  });
+
   it('keeps quick layout changes in separate undo steps', () => {
     const store = new ProjectStore({
       version: 1,

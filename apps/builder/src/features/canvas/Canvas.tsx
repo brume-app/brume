@@ -183,7 +183,7 @@ function CanvasContent() {
           change.position &&
           !pointerDraggingNodeIds.current.has(change.id)
         ) {
-          store.updateLayouts({ [change.id]: change.position });
+          store.updateLayouts({ [change.id]: change.position }, false);
         }
       }
     }

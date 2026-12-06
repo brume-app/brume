@@ -91,6 +91,28 @@ describe('Canvas', () => {
     await waitFor(() => expect(node.style.transform).toBe(originalTransform));
   });
 
+  it('undoes consecutive keyboard movement in one step', async () => {
+    const user = userEvent.setup();
+    render(<Canvas />);
+
+    await user.click(screen.getByRole('button', { name: 'Model' }));
+    const node = screen.getByRole('group');
+    const originalTransform = node.style.transform;
+
+    fireEvent.click(node);
+    node.focus();
+    fireEvent.keyDown(node, { key: 'ArrowRight' });
+    fireEvent.keyDown(node, { key: 'ArrowRight' });
+    fireEvent.keyDown(node, { key: 'ArrowDown' });
+
+    await waitFor(() =>
+      expect(node.style.transform).not.toBe(originalTransform),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(node.style.transform).toBe(originalTransform));
+  });
+
   it('adds a model block when dropping it from the palette', () => {
     render(<Canvas />);
 
