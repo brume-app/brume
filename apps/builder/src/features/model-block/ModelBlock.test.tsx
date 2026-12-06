@@ -167,6 +167,77 @@ describe('ModelBlock', () => {
     });
   });
 
+  it('limits enum defaults to the choices and supports unset', async () => {
+    const user = userEvent.setup();
+    const { store } = renderModelBlock([
+      {
+        id: 'field-1',
+        name: 'status',
+        type: 'enum',
+        enumValues: ['Draft', 'Published'],
+        required: false,
+        unique: false,
+      },
+    ]);
+    const defaultSelect = screen.getByRole('combobox', {
+      name: 'Field default',
+    });
+
+    expect(defaultSelect).toHaveValue('');
+    expect(screen.getByRole('option', { name: 'Draft' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('option', { name: 'Published' }),
+    ).toBeInTheDocument();
+
+    await user.selectOptions(defaultSelect, 'Draft');
+    expect(store.getSnapshot().models[0].fields[0]).toMatchObject({
+      defaultValue: 'Draft',
+    });
+
+    await user.selectOptions(defaultSelect, '');
+    expect(store.getSnapshot().models[0].fields[0]).not.toHaveProperty(
+      'defaultValue',
+    );
+  });
+
+  it('keeps invalid date defaults as drafts and commits valid values on blur', async () => {
+    const user = userEvent.setup();
+    const { store } = renderModelBlock([
+      {
+        id: 'field-1',
+        name: 'createdAt',
+        type: 'date',
+        required: false,
+        unique: false,
+      },
+    ]);
+    const defaultInput = screen.getByLabelText('Field default');
+    const getDateField = () => store.getSnapshot().models[0].fields[0];
+
+    await user.type(defaultInput, 'tomorrow');
+    expect(defaultInput).toHaveValue('tomorrow');
+    expect(getDateField()).not.toHaveProperty('defaultValue');
+
+    fireEvent.blur(defaultInput);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Enter "now" or an ISO 8601 date-time.',
+    );
+    expect(defaultInput).toHaveValue('tomorrow');
+    expect(getDateField()).not.toHaveProperty('defaultValue');
+
+    await user.clear(defaultInput);
+    await user.type(defaultInput, 'now');
+    fireEvent.blur(defaultInput);
+    expect(getDateField()).toMatchObject({ defaultValue: 'now' });
+
+    await user.clear(defaultInput);
+    await user.type(defaultInput, '2026-01-01T00:00:00Z');
+    fireEvent.blur(defaultInput);
+    expect(getDateField()).toMatchObject({
+      defaultValue: '2026-01-01T00:00:00Z',
+    });
+  });
+
   it('preserves enum choices when updating another field property', async () => {
     const { store } = renderModelBlock([
       {

@@ -217,9 +217,7 @@ export class ProjectStore {
       (changeKeys.length === 1 && changeKeys[0] === 'name') ||
       (changeKeys.length === 1 &&
         changeKeys[0] === 'defaultValue' &&
-        (fieldType === 'string' ||
-          fieldType === 'date' ||
-          fieldType === 'enum'));
+        fieldType === 'string');
     const update = () => {
       const model = this.findModel(modelId);
       const fields = model?.get('fields') as

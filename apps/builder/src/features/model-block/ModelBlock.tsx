@@ -1,4 +1,5 @@
 import {
+  fieldSchema,
   identifierSchema,
   projectLimits,
   type Field,
@@ -67,6 +68,8 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
   const [numberDrafts, setNumberDrafts] = useState<Record<string, string>>({});
   const [jsonDrafts, setJsonDrafts] = useState<Record<string, string>>({});
   const [jsonErrors, setJsonErrors] = useState<Record<string, string>>({});
+  const [dateDrafts, setDateDrafts] = useState<Record<string, string>>({});
+  const [dateErrors, setDateErrors] = useState<Record<string, string>>({});
   const [enumDrafts, setEnumDrafts] = useState<Record<string, string>>({});
   const [enumErrors, setEnumErrors] = useState<Record<string, string>>({});
   const [pendingEnumFields, setPendingEnumFields] = useState<
@@ -100,6 +103,19 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
       ),
     );
     setJsonErrors((errors) =>
+      Object.fromEntries(
+        Object.entries(errors).filter(([key]) => key !== fieldId),
+      ),
+    );
+  }
+
+  function clearDateDraft(fieldId: string) {
+    setDateDrafts((drafts) =>
+      Object.fromEntries(
+        Object.entries(drafts).filter(([key]) => key !== fieldId),
+      ),
+    );
+    setDateErrors((errors) =>
       Object.fromEntries(
         Object.entries(errors).filter(([key]) => key !== fieldId),
       ),
@@ -209,12 +225,19 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
       updateField(field.id, {
         defaultValue: value === 'unset' ? undefined : value === 'true',
       } as Partial<Field>);
-    } else if (field.type === 'string' || field.type === 'enum') {
+    } else if (field.type === 'string') {
       updateField(field.id, { defaultValue: value } as Partial<Field>);
-    } else if (field.type === 'date') {
+    } else if (field.type === 'enum') {
       updateField(field.id, {
         defaultValue: value === '' ? undefined : value,
       } as Partial<Field>);
+    } else if (field.type === 'date') {
+      setDateDrafts((drafts) => ({ ...drafts, [field.id]: value }));
+      setDateErrors((errors) =>
+        Object.fromEntries(
+          Object.entries(errors).filter(([key]) => key !== field.id),
+        ),
+      );
     } else {
       setJsonDrafts((drafts) => ({ ...drafts, [field.id]: value }));
       setJsonErrors((errors) =>
@@ -263,6 +286,28 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
 
     updateField(fieldId, { defaultValue: parsedValue } as Partial<Field>);
     clearJsonDraft(fieldId);
+  }
+
+  function commitDateDraft(field: Field) {
+    const value = dateDrafts[field.id];
+    if (value === undefined) return;
+    if (value === '') {
+      updateField(field.id, { defaultValue: undefined } as Partial<Field>);
+      clearDateDraft(field.id);
+      return;
+    }
+
+    const result = fieldSchema.safeParse({ ...field, defaultValue: value });
+    if (!result.success) {
+      setDateErrors((errors) => ({
+        ...errors,
+        [field.id]: 'Enter "now" or an ISO 8601 date-time.',
+      }));
+      return;
+    }
+
+    updateField(field.id, { defaultValue: value } as Partial<Field>);
+    clearDateDraft(field.id);
   }
 
   return (
@@ -368,6 +413,7 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
 
                         clearNumberDraft(field.id);
                         clearJsonDraft(field.id);
+                        clearDateDraft(field.id);
                         clearEnumDraft(field.id);
                         updateField(field.id, {
                           type: event.target.value as FieldType,
@@ -453,6 +499,23 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                         <option value="false">false</option>
                         <option value="unset">unset</option>
                       </select>
+                    ) : field.type === 'enum' ? (
+                      <select
+                        className="nodrag"
+                        aria-label="Field default"
+                        value={defaultValueText(field)}
+                        style={{ padding: '6px 8px' }}
+                        onChange={(event) =>
+                          updateDefaultValue(field, event.target.value)
+                        }
+                      >
+                        <option value="">unset</option>
+                        {field.enumValues.map((value) => (
+                          <option key={value} value={value}>
+                            {value}
+                          </option>
+                        ))}
+                      </select>
                     ) : (
                       <input
                         className="nodrag"
@@ -464,7 +527,10 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                             : field.type === 'json'
                               ? (jsonDrafts[field.id] ??
                                 defaultValueText(field))
-                              : defaultValueText(field)
+                              : field.type === 'date'
+                                ? (dateDrafts[field.id] ??
+                                  defaultValueText(field))
+                                : defaultValueText(field)
                         }
                         onChange={(event) =>
                           updateDefaultValue(field, event.target.value)
@@ -474,6 +540,8 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                             commitNumberDraft(field.id);
                           } else if (field.type === 'json') {
                             commitJsonDraft(field.id);
+                          } else if (field.type === 'date') {
+                            commitDateDraft(field);
                           }
                         }}
                         style={{ padding: '6px 8px' }}
@@ -482,6 +550,11 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                     {field.type === 'json' && jsonErrors[field.id] && (
                       <span role="alert" style={{ color: '#b91c1c' }}>
                         Invalid JSON: {jsonErrors[field.id]}
+                      </span>
+                    )}
+                    {field.type === 'date' && dateErrors[field.id] && (
+                      <span role="alert" style={{ color: '#b91c1c' }}>
+                        {dateErrors[field.id]}
                       </span>
                     )}
                   </label>
