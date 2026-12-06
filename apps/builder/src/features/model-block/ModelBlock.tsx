@@ -58,6 +58,8 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
   const store = useProjectStore();
   const fields = data.model.fields;
   const [numberDrafts, setNumberDrafts] = useState<Record<string, string>>({});
+  const [jsonDrafts, setJsonDrafts] = useState<Record<string, string>>({});
+  const [jsonErrors, setJsonErrors] = useState<Record<string, string>>({});
 
   function addField() {
     store.addField(id, createField());
@@ -79,11 +81,30 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
     );
   }
 
+  function clearJsonDraft(fieldId: string) {
+    setJsonDrafts((drafts) =>
+      Object.fromEntries(
+        Object.entries(drafts).filter(([key]) => key !== fieldId),
+      ),
+    );
+    setJsonErrors((errors) =>
+      Object.fromEntries(
+        Object.entries(errors).filter(([key]) => key !== fieldId),
+      ),
+    );
+  }
+
   function defaultValueText(field: Field) {
     if (field.type === 'boolean') {
       return 'defaultValue' in field && field.defaultValue !== undefined
         ? String(field.defaultValue)
         : 'unset';
+    }
+
+    if (field.type === 'json') {
+      return 'defaultValue' in field && field.defaultValue !== undefined
+        ? (JSON.stringify(field.defaultValue) ?? '')
+        : '';
     }
 
     return 'defaultValue' in field && field.defaultValue !== undefined
@@ -108,12 +129,14 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
         defaultValue: value === '' ? undefined : value,
       } as Partial<Field>);
     } else {
-      try {
-        updateField(field.id, {
-          defaultValue: value === '' ? undefined : JSON.parse(value),
-        } as Partial<Field>);
-      } catch {
-        return;
+      setJsonDrafts((drafts) => ({ ...drafts, [field.id]: value }));
+      setJsonErrors((errors) =>
+        Object.fromEntries(
+          Object.entries(errors).filter(([key]) => key !== field.id),
+        ),
+      );
+      if (value === '') {
+        updateField(field.id, { defaultValue: undefined } as Partial<Field>);
       }
     }
   }
@@ -132,6 +155,27 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
     }
 
     clearNumberDraft(fieldId);
+  }
+
+  function commitJsonDraft(fieldId: string) {
+    const value = jsonDrafts[fieldId];
+    if (value === undefined) return;
+    if (value === '') {
+      clearJsonDraft(fieldId);
+      return;
+    }
+
+    let parsedValue: unknown;
+    try {
+      parsedValue = JSON.parse(value);
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      setJsonErrors((errors) => ({ ...errors, [fieldId]: error.message }));
+      return;
+    }
+
+    updateField(fieldId, { defaultValue: parsedValue } as Partial<Field>);
+    clearJsonDraft(fieldId);
   }
 
   return (
@@ -218,6 +262,7 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                       value={field.type}
                       onChange={(event) => {
                         clearNumberDraft(field.id);
+                        clearJsonDraft(field.id);
                         updateField(field.id, {
                           type: event.target.value as FieldType,
                         } as Partial<Field>);
@@ -258,7 +303,10 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                           field.type === 'number'
                             ? (numberDrafts[field.id] ??
                               defaultValueText(field))
-                            : defaultValueText(field)
+                            : field.type === 'json'
+                              ? (jsonDrafts[field.id] ??
+                                defaultValueText(field))
+                              : defaultValueText(field)
                         }
                         onChange={(event) =>
                           updateDefaultValue(field, event.target.value)
@@ -266,10 +314,17 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                         onBlur={() => {
                           if (field.type === 'number') {
                             commitNumberDraft(field.id);
+                          } else if (field.type === 'json') {
+                            commitJsonDraft(field.id);
                           }
                         }}
                         style={{ padding: '6px 8px' }}
                       />
+                    )}
+                    {field.type === 'json' && jsonErrors[field.id] && (
+                      <span role="alert" style={{ color: '#b91c1c' }}>
+                        Invalid JSON: {jsonErrors[field.id]}
+                      </span>
                     )}
                   </label>
 
