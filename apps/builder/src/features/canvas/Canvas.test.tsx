@@ -71,7 +71,7 @@ describe('Canvas', () => {
     expect(shouldDeleteRelationIndependently(relation, new Set())).toBe(true);
   });
 
-  it('filters model search results and allows selecting a match', async () => {
+  it('searches model names and returns a matching result', async () => {
     const user = userEvent.setup();
     render(<Canvas />);
 
