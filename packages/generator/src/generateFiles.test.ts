@@ -29,11 +29,13 @@ const tempRoot = fileURLToPath(
   new URL('../node_modules/.cache/brume-generator-tests', import.meta.url),
 );
 
+/** Stops a stuck Prisma before the 60-second test timeout. */
+const PRISMA_TIMEOUT_MS = 50_000;
+
 /**
  * Writes files to a temporary folder and runs the Prisma CLI of the same
  * version as `apps/api` there, so it reads the generated `prisma.config.ts`.
- * Resolves with the command output. Rejects with Prisma's whole output when
- * the command fails or runs for more than 50 seconds.
+ * Resolves with the command output.
  */
 async function runPrisma(
   files: Map<string, string>,
@@ -46,28 +48,42 @@ async function runPrisma(
       await mkdir(dirname(join(folder, path)), { recursive: true });
       await writeFile(join(folder, path), content);
     }
+    return await prisma(folder, args);
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Runs the Prisma CLI in `folder`. Rejects with Prisma's whole output when the
+ * command fails, and says so when the timeout stopped it.
+ */
+async function prisma(folder: string, args: string[]): Promise<string> {
+  try {
     const { stdout } = await promisify(execFile)(
       process.execPath,
       [prismaCli, ...args],
       {
         cwd: folder,
         env: { ...process.env, CHECKPOINT_DISABLE: '1' },
-        // Stops a stuck Prisma before the 60-second test timeout.
-        timeout: 50_000,
+        timeout: PRISMA_TIMEOUT_MS,
       },
     );
     return stdout;
   } catch (error) {
     // Prisma prints some failures on stdout: keep both streams in the error.
-    const { stdout = '', stderr = '' } = error as {
-      stdout?: string;
-      stderr?: string;
-    };
-    throw new Error(`prisma ${args.join(' ')} failed:\n${stdout}${stderr}`, {
+    const {
+      stdout = '',
+      stderr = '',
+      killed = false,
+    } = error as { stdout?: string; stderr?: string; killed?: boolean };
+    const command = `prisma ${args.join(' ')}`;
+    const outcome = killed
+      ? `was stopped after ${PRISMA_TIMEOUT_MS / 1000} seconds`
+      : 'failed';
+    throw new Error(`${command} ${outcome}:\n${stdout}${stderr}`, {
       cause: error,
     });
-  } finally {
-    await rm(folder, { recursive: true, force: true });
   }
 }
 
