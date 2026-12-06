@@ -96,16 +96,6 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
       setNumberDrafts((drafts) => ({ ...drafts, [field.id]: value }));
       if (value === '') {
         updateField(field.id, { defaultValue: undefined } as Partial<Field>);
-        return;
-      }
-
-      const isCompleteNumber =
-        /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value);
-      if (isCompleteNumber) {
-        const parsed = Number(value);
-        if (Number.isFinite(parsed)) {
-          updateField(field.id, { defaultValue: parsed } as Partial<Field>);
-        }
       }
     } else if (field.type === 'boolean') {
       updateField(field.id, {
@@ -126,6 +116,22 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
         return;
       }
     }
+  }
+
+  function commitNumberDraft(fieldId: string) {
+    const value = numberDrafts[fieldId];
+    if (value === undefined) return;
+
+    const isCompleteNumber =
+      /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value);
+    if (isCompleteNumber) {
+      const parsed = Number(value);
+      if (Number.isFinite(parsed)) {
+        updateField(fieldId, { defaultValue: parsed } as Partial<Field>);
+      }
+    }
+
+    clearNumberDraft(fieldId);
   }
 
   return (
@@ -257,6 +263,11 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                         onChange={(event) =>
                           updateDefaultValue(field, event.target.value)
                         }
+                        onBlur={() => {
+                          if (field.type === 'number') {
+                            commitNumberDraft(field.id);
+                          }
+                        }}
                         style={{ padding: '6px 8px' }}
                       />
                     )}

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { ReactFlowProvider, type NodeProps } from '@xyflow/react';
 import { describe, expect, it } from 'vitest';
@@ -100,15 +100,26 @@ describe('ModelBlock', () => {
     await user.clear(input);
     await user.type(input, '1.');
     expect(input).toHaveValue('1.');
-    expect(store.getSnapshot().models[0].fields[0]).toMatchObject({
-      defaultValue: 1,
-    });
+    expect(store.getSnapshot().models[0].fields[0]).not.toHaveProperty(
+      'defaultValue',
+    );
 
     await user.type(input, '5');
     expect(input).toHaveValue('1.5');
+    expect(store.getSnapshot().models[0].fields[0]).not.toHaveProperty(
+      'defaultValue',
+    );
+
+    fireEvent.blur(input);
     expect(store.getSnapshot().models[0].fields[0]).toMatchObject({
       defaultValue: 1.5,
     });
+
+    store.undo();
+    expect(store.getSnapshot().models[0].fields[0]).not.toHaveProperty(
+      'defaultValue',
+    );
+    expect(input).toHaveValue('');
 
     await user.clear(input);
     expect(input).toHaveValue('');
