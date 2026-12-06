@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dockerFiles } from './dockerFiles';
+import { dockerFiles } from './dockerFiles.js';
 
 /** The content of the generated file at `path`. */
 function contentOf(path: string): string {

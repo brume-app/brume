@@ -3,9 +3,21 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput"
+  },
   "exports": {
-    ".": "./src/index.ts",
-    "./validate": "./src/validate.ts"
+    ".": {
+      "types": "./src/index.ts",
+      "development": "./src/index.ts",
+      "default": "./dist/index.js"
+    },
+    "./validate": {
+      "types": "./src/validate.ts",
+      "development": "./src/validate.ts",
+      "default": "./dist/validate.js"
+    }
   },
   "dependencies": {
     "@brume/shared": "workspace:*",

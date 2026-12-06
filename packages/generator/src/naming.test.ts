@@ -4,7 +4,7 @@ import {
   foreignKeyName,
   listFieldName,
   relationFieldName,
-} from './naming';
+} from './naming.js';
 
 describe('relationFieldName and listFieldName', () => {
   it.each([

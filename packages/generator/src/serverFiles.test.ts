@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { packageName, PRISMA_VERSION, serverFiles } from './serverFiles';
+import { packageName, PRISMA_VERSION, serverFiles } from './serverFiles.js';
 
 /** The content of the generated file at `path`. */
 function contentOf(path: string, projectName = 'Blog'): string {

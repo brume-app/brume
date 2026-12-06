@@ -7,8 +7,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
-import { generateFiles } from './generateFiles';
-import { parse } from './parse';
+import { generateFiles } from './generateFiles.js';
+import { parse } from './parse.js';
 
 /** The generated files of a project, by path. */
 function filesOf(project: Project): Map<string, string> {

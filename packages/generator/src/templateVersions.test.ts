@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { dockerFiles } from './dockerFiles';
-import { serverFiles } from './serverFiles';
+import { dockerFiles } from './dockerFiles.js';
+import { serverFiles } from './serverFiles.js';
 
 /** The root of the repo, from this file. */
 const REPO_ROOT = new URL('../../../', import.meta.url);
