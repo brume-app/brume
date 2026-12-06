@@ -103,7 +103,8 @@ It reports:
 - two fields of a model with the same name, counting the fields the generator adds;
 - a generated enum name, or a name Prisma derives for a constraint, an index or a join table (`<Model>_pkey`, `<Model>_<field>_key`, `<Model>_<key>_fkey`, `<Model>_<key>_idx`, `_<A>To<B>_AB_pkey`…), longer than the 63 characters PostgreSQL allows, so that nothing is ever cut;
 - two derived names that are the same where PostgreSQL needs them unique (`A_b_c_key` for the field `c` of `A_b` and the field `b_c` of `A`), table names included: a model named `User_pkey` takes the name of the primary key of `User`;
-- a string or JSON default with a NUL character or a broken Unicode character, which PostgreSQL or Prisma cannot store.
+- a string or JSON default with a NUL character or a broken Unicode character, which PostgreSQL or Prisma cannot store;
+- a date default with more than 3 decimals on the seconds: the column is `timestamp(3)`, so PostgreSQL would only keep the milliseconds.
 
 The TSDoc of `validate` is the full list.
 
@@ -187,6 +188,7 @@ Measured on throwaway schemas, so nobody has to find them again:
 | `@default(1e-7)` and `@default(1e+21)` are rejected, while JavaScript writes small and large numbers that way                                                                                                                                                           | `prismaSchema` writes numbers in plain digits                                       |
 | A NUL character passes `prisma validate`, but PostgreSQL rejects it in text and JSON                                                                                                                                                                                    | `validate` rejects it                                                               |
 | A lone surrogate fails `prisma validate` (`P1012`)                                                                                                                                                                                                                      | `validate` rejects it                                                               |
+| A date default with any number of decimals passes `prisma validate`, and every digit is written in the SQL, but the column is `TIMESTAMP(3)`: PostgreSQL rounds it to milliseconds                                                                                      | `validate` rejects more than 3 decimals                                             |
 | `prisma migrate diff` prints nothing and exits 0 without a `prisma.config.ts`                                                                                                                                                                                           | The tests run Prisma on the generated files, config included                        |
 
 ## Tests
