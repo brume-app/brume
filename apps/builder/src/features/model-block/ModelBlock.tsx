@@ -1,4 +1,10 @@
-import type { Field, FieldType, Model } from '@brume/shared';
+import {
+  identifierSchema,
+  projectLimits,
+  type Field,
+  type FieldType,
+  type Model,
+} from '@brume/shared';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { useState } from 'react';
 import { useProjectStore } from '../canvas/projectStoreContext';
@@ -60,6 +66,11 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
   const [numberDrafts, setNumberDrafts] = useState<Record<string, string>>({});
   const [jsonDrafts, setJsonDrafts] = useState<Record<string, string>>({});
   const [jsonErrors, setJsonErrors] = useState<Record<string, string>>({});
+  const [enumDrafts, setEnumDrafts] = useState<Record<string, string>>({});
+  const [enumErrors, setEnumErrors] = useState<Record<string, string>>({});
+  const [pendingEnumFields, setPendingEnumFields] = useState<
+    Record<string, boolean>
+  >({});
 
   function addField() {
     store.addField(id, createField());
@@ -92,6 +103,81 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
         Object.entries(errors).filter(([key]) => key !== fieldId),
       ),
     );
+  }
+
+  function clearEnumDraft(fieldId: string) {
+    setEnumDrafts((drafts) =>
+      Object.fromEntries(
+        Object.entries(drafts).filter(([key]) => key !== fieldId),
+      ),
+    );
+    setEnumErrors((errors) =>
+      Object.fromEntries(
+        Object.entries(errors).filter(([key]) => key !== fieldId),
+      ),
+    );
+    setPendingEnumFields((pending) =>
+      Object.fromEntries(
+        Object.entries(pending).filter(([key]) => key !== fieldId),
+      ),
+    );
+  }
+
+  function parseEnumChoices(value: string): {
+    choices: string[];
+    error: string | undefined;
+  } {
+    const choices = value.split(',').map((choice) => choice.trim());
+    if (choices.some((choice) => choice === '')) {
+      return { choices: [], error: 'Enter at least one non-empty choice.' };
+    }
+    if (choices.length > projectLimits.enumValues) {
+      return {
+        choices: [],
+        error: `Enter no more than ${projectLimits.enumValues} choices.`,
+      };
+    }
+    if (new Set(choices).size !== choices.length) {
+      return { choices: [], error: 'Choices must be unique.' };
+    }
+    if (choices.some((choice) => !identifierSchema.safeParse(choice).success)) {
+      return {
+        choices: [],
+        error: `Start each choice with a letter, then use letters, numbers, or underscores (max ${projectLimits.identifierLength} characters).`,
+      };
+    }
+    return { choices, error: undefined };
+  }
+
+  function saveEnumChoices(field: Field) {
+    const value =
+      enumDrafts[field.id] ??
+      (field.type === 'enum' ? field.enumValues.join(', ') : '');
+    const parsed = parseEnumChoices(value);
+    if (parsed.error) {
+      const error = parsed.error;
+      setEnumErrors((errors) => ({ ...errors, [field.id]: error }));
+      return;
+    }
+
+    if (field.type === 'enum') {
+      const currentDefault =
+        'defaultValue' in field ? field.defaultValue : undefined;
+      updateField(field.id, {
+        enumValues: parsed.choices,
+        defaultValue:
+          currentDefault !== undefined &&
+          parsed.choices.includes(currentDefault)
+            ? currentDefault
+            : undefined,
+      } as Partial<Field>);
+    } else {
+      updateField(field.id, {
+        type: 'enum',
+        enumValues: parsed.choices,
+      } as Partial<Field>);
+    }
+    clearEnumDraft(field.id);
   }
 
   function defaultValueText(field: Field) {
@@ -201,7 +287,6 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
             color: '#0f172a',
           }}
         >
-          <span>{data.model.name}</span>
           <input
             className="nodrag"
             aria-label="Model name"
@@ -259,10 +344,30 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                     <select
                       className="nodrag"
                       aria-label="Field type"
-                      value={field.type}
+                      value={pendingEnumFields[field.id] ? 'enum' : field.type}
                       onChange={(event) => {
+                        if (event.target.value === 'enum') {
+                          setEnumDrafts((drafts) => ({
+                            ...drafts,
+                            [field.id]: '',
+                          }));
+                          setEnumErrors((errors) =>
+                            Object.fromEntries(
+                              Object.entries(errors).filter(
+                                ([key]) => key !== field.id,
+                              ),
+                            ),
+                          );
+                          setPendingEnumFields((pending) => ({
+                            ...pending,
+                            [field.id]: true,
+                          }));
+                          return;
+                        }
+
                         clearNumberDraft(field.id);
                         clearJsonDraft(field.id);
+                        clearEnumDraft(field.id);
                         updateField(field.id, {
                           type: event.target.value as FieldType,
                         } as Partial<Field>);
@@ -276,6 +381,58 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                       ))}
                     </select>
                   </label>
+
+                  {(field.type === 'enum' || pendingEnumFields[field.id]) && (
+                    <div style={{ display: 'grid', gap: '8px' }}>
+                      <label
+                        style={{
+                          display: 'grid',
+                          gap: '4px',
+                          fontSize: '12px',
+                        }}
+                      >
+                        <span>Enum choices (comma-separated)</span>
+                        <input
+                          className="nodrag"
+                          aria-label="Enum choices"
+                          value={
+                            enumDrafts[field.id] ??
+                            (field.type === 'enum'
+                              ? field.enumValues.join(', ')
+                              : '')
+                          }
+                          onChange={(event) => {
+                            setEnumDrafts((drafts) => ({
+                              ...drafts,
+                              [field.id]: event.target.value,
+                            }));
+                            setEnumErrors((errors) =>
+                              Object.fromEntries(
+                                Object.entries(errors).filter(
+                                  ([key]) => key !== field.id,
+                                ),
+                              ),
+                            );
+                          }}
+                          style={{ padding: '6px 8px' }}
+                        />
+                      </label>
+                      <button
+                        className="nodrag"
+                        type="button"
+                        onClick={() => saveEnumChoices(field)}
+                      >
+                        {pendingEnumFields[field.id]
+                          ? 'Convert to enum'
+                          : 'Save enum choices'}
+                      </button>
+                      {enumErrors[field.id] && (
+                        <span role="alert" style={{ color: '#b91c1c' }}>
+                          {enumErrors[field.id]}
+                        </span>
+                      )}
+                    </div>
+                  )}
 
                   <label
                     style={{ display: 'grid', gap: '4px', fontSize: '12px' }}

@@ -128,6 +128,68 @@ describe('ModelBlock', () => {
     );
   });
 
+  it('requires valid choices before converting a field to enum', async () => {
+    const user = userEvent.setup();
+    const { store } = renderModelBlock([
+      {
+        id: 'field-1',
+        name: 'status',
+        type: 'string',
+        required: false,
+        unique: false,
+      },
+    ]);
+
+    await user.selectOptions(screen.getByLabelText('Field type'), 'enum');
+    expect(store.getSnapshot().models[0].fields[0].type).toBe('string');
+
+    await user.click(screen.getByRole('button', { name: 'Convert to enum' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'at least one non-empty choice',
+    );
+    expect(store.getSnapshot().models[0].fields[0].type).toBe('string');
+
+    const choicesInput = screen.getByLabelText('Enum choices');
+    await user.type(choicesInput, 'Not valid');
+    await user.click(screen.getByRole('button', { name: 'Convert to enum' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Start each choice with a letter',
+    );
+    expect(store.getSnapshot().models[0].fields[0].type).toBe('string');
+
+    await user.clear(choicesInput);
+    await user.type(choicesInput, 'Draft, Published');
+    await user.click(screen.getByRole('button', { name: 'Convert to enum' }));
+
+    expect(store.getSnapshot().models[0].fields[0]).toMatchObject({
+      type: 'enum',
+      enumValues: ['Draft', 'Published'],
+    });
+  });
+
+  it('preserves enum choices when updating another field property', async () => {
+    const { store } = renderModelBlock([
+      {
+        id: 'field-1',
+        name: 'status',
+        type: 'enum',
+        enumValues: ['Draft', 'Published'],
+        required: false,
+        unique: false,
+      },
+    ]);
+
+    fireEvent.change(screen.getByLabelText('Field name'), {
+      target: { value: 'state' },
+    });
+
+    expect(store.getSnapshot().models[0].fields[0]).toMatchObject({
+      type: 'enum',
+      name: 'state',
+      enumValues: ['Draft', 'Published'],
+    });
+  });
+
   it('prevents interactive controls from dragging the node', () => {
     renderModelBlock([
       {

@@ -279,6 +279,7 @@ function CanvasContent() {
             <strong>Shortcuts</strong>
             <div>Undo: Ctrl/Cmd+Z</div>
             <div>Redo: Ctrl/Cmd+Shift+Z</div>
+            <div>Delete selected: Backspace</div>
           </div>
         </Panel>
       </ReactFlow>
