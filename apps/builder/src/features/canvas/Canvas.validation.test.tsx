@@ -1,31 +1,28 @@
-import { generate } from '@brume/generator';
+import { validate } from '@brume/generator/validate';
 import { render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Canvas } from './Canvas';
 
-vi.mock('@brume/generator', () => ({
-  generate: vi.fn(),
+vi.mock('@brume/generator/validate', () => ({
+  validate: vi.fn(),
 }));
 
-const mockGenerate = vi.mocked(generate);
+const mockValidate = vi.mocked(validate);
 
 describe('Canvas validation feedback', () => {
   beforeEach(() => {
-    mockGenerate.mockImplementation(async (project) => {
+    mockValidate.mockImplementation((project) => {
       const [firstModel, secondModel] = project.models;
       if (firstModel && secondModel?.name === firstModel.name) {
-        return {
-          ok: false,
-          issues: [
-            {
-              path: ['models', 1, 'name'],
-              message: 'Duplicate model name',
-            },
-          ],
-        };
+        return [
+          {
+            path: ['models', 1, 'name'],
+            message: 'Duplicate model name',
+          },
+        ];
       }
-      return { ok: true, files: [] };
+      return [];
     });
   });
 
@@ -38,7 +35,7 @@ describe('Canvas validation feedback', () => {
     await user.click(addModelButton);
 
     expect(
-      await screen.findByRole('alert', { name: 'Model validation errors' }),
+      await screen.findByRole('status', { name: 'Model validation errors' }),
     ).toHaveTextContent('Duplicate model name');
   });
 });

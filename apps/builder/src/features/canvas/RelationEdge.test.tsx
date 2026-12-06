@@ -116,7 +116,7 @@ describe('createRelationEdge', () => {
       </ReactFlowProvider>,
     );
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    expect(await screen.findByRole('status')).toHaveTextContent(
       'Relation target is invalid',
     );
     expect(screen.getByLabelText('Relation type')).toBeInTheDocument();

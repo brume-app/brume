@@ -18,7 +18,7 @@ describe('Canvas', () => {
     await user.click(screen.getByRole('button', { name: 'Model' }));
 
     expect(screen.getByLabelText('Model name')).toHaveValue('New model');
-    expect(screen.getByDisplayValue('id')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('name')).toBeInTheDocument();
   });
 
   it('searches model names and returns a matching result', async () => {

@@ -117,7 +117,7 @@ export function RelationEdge({
           {validationIssues.length > 0 && (
             <ul
               aria-label="Relation validation errors"
-              role="alert"
+              role="status"
               style={{
                 color: '#b91c1c',
                 margin: '4px 0 0',

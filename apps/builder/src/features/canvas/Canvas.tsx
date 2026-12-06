@@ -13,7 +13,8 @@ import {
 } from '@xyflow/react';
 import { useEffect, useState } from 'react';
 import '@xyflow/react/dist/style.css';
-import { generate } from '@brume/generator';
+import { validate } from '@brume/generator/validate';
+import { projectSchema } from '@brume/shared';
 import { ModelBlock, type ModelNode } from '../model-block/ModelBlock';
 import { BLOCK_DRAG_TYPE, BlockPalette } from './BlockPalette';
 import {
@@ -50,18 +51,42 @@ function CanvasContent() {
     ? nodes.filter((node) => node.data.label.toLowerCase().includes(query))
     : [];
 
+  const validationKey = JSON.stringify({
+    models: nodes.map((node) => ({
+      id: node.id,
+      label: node.data.label,
+      fields: node.data.fields,
+    })),
+    relations: edges.map((edge) => ({
+      id: edge.id,
+      source: edge.source,
+      target: edge.target,
+      kind: edge.data?.kind,
+    })),
+  });
+
   useEffect(() => {
     let cancelled = false;
     const project = createCanvasProject(nodes, edges);
+    const parsed = projectSchema.safeParse(project);
 
-    void generate(project).then((result) => {
+    try {
+      const issues = parsed.success
+        ? validate(parsed.data).map((issue) => ({
+            path: issue.path,
+            message: issue.message,
+          }))
+        : parsed.error.issues.map((issue) => ({
+            path: issue.path.filter(
+              (segment): segment is string | number =>
+                typeof segment === 'string' || typeof segment === 'number',
+            ),
+            message: issue.message,
+          }));
+
       if (cancelled) return;
 
-      const targets = mapValidationIssuesToCanvas(
-        result.ok ? [] : result.issues,
-        nodes,
-        edges,
-      );
+      const targets = mapValidationIssuesToCanvas(issues, nodes, edges);
 
       setNodes((currentNodes) => {
         let changed = false;
@@ -90,6 +115,7 @@ function CanvasContent() {
 
           changed = true;
           const data: RelationEdgeData = {
+            ...edge.data,
             kind: edge.data?.kind ?? 'one-to-many',
             ...(messages.length ? { validationIssues: messages } : {}),
           };
@@ -97,12 +123,31 @@ function CanvasContent() {
         });
         return changed ? nextEdges : currentEdges;
       });
-    });
+    } catch {
+      if (!cancelled) {
+        setNodes((currentNodes) =>
+          currentNodes.map((node) => {
+            if (!node.data.validationIssues) return node;
+            const data = { ...node.data };
+            delete data.validationIssues;
+            return { ...node, data };
+          }),
+        );
+        setEdges((currentEdges) =>
+          currentEdges.map((edge) => {
+            if (!edge.data?.validationIssues) return edge;
+            const data = { ...edge.data };
+            delete data.validationIssues;
+            return { ...edge, data };
+          }),
+        );
+      }
+    }
 
     return () => {
       cancelled = true;
     };
-  }, [edges, nodes, setEdges, setNodes]);
+  }, [validationKey, setEdges, setNodes]);
 
   function handleConnect(connection: Connection) {
     const newEdge = createRelationEdge(connection, edges);

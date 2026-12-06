@@ -216,7 +216,7 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
         {hasValidationIssues && (
           <ul
             aria-label="Model validation errors"
-            role="alert"
+            role="status"
             style={{
               color: '#b91c1c',
               margin: '0 12px 8px',
