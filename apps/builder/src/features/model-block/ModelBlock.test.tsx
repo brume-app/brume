@@ -50,7 +50,7 @@ describe('ModelBlock', () => {
   it('renders an empty state when the model has no fields', () => {
     renderModelBlock([]);
 
-    expect(screen.getByText('NewModel')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('NewModel')).toBeInTheDocument();
     expect(screen.getByText('No fields yet')).toBeInTheDocument();
   });
 

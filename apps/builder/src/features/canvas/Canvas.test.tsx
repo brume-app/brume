@@ -7,7 +7,7 @@ describe('Canvas', () => {
   it('starts with no model blocks', () => {
     render(<Canvas />);
 
-    expect(screen.queryByText('NewModel')).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue('NewModel')).not.toBeInTheDocument();
   });
 
   it('adds a model block when activating the palette button', async () => {
@@ -16,7 +16,7 @@ describe('Canvas', () => {
 
     await user.click(screen.getByRole('button', { name: 'Model' }));
 
-    expect(screen.getByText('NewModel')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('NewModel')).toBeInTheDocument();
     expect(screen.getByDisplayValue('id')).toBeInTheDocument();
   });
 
@@ -42,7 +42,6 @@ describe('Canvas', () => {
     const node = screen.getByRole('group');
     const originalTransform = node.style.transform;
 
-    await new Promise((resolve) => setTimeout(resolve, 550));
     fireEvent.click(node);
     node.focus();
     fireEvent.keyDown(node, { key: 'ArrowRight' });
@@ -52,7 +51,6 @@ describe('Canvas', () => {
     );
     const movedTransform = node.style.transform;
 
-    await new Promise((resolve) => setTimeout(resolve, 550));
     await user.clear(screen.getByRole('textbox', { name: 'Model name' }));
     await user.type(
       screen.getByRole('textbox', { name: 'Model name' }),
@@ -60,7 +58,7 @@ describe('Canvas', () => {
     );
 
     await waitFor(() =>
-      expect(screen.getByText('Renamed model')).toBeInTheDocument(),
+      expect(screen.getByDisplayValue('Renamed model')).toBeInTheDocument(),
     );
     expect(node.style.transform).toBe(movedTransform);
 
@@ -88,7 +86,7 @@ describe('Canvas', () => {
       },
     });
 
-    expect(screen.getAllByText('NewModel')).toHaveLength(1);
+    expect(screen.getAllByDisplayValue('NewModel')).toHaveLength(1);
   });
 
   it('adds, edits and removes a field from a model block', async () => {
