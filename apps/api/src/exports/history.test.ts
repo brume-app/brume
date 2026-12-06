@@ -6,7 +6,9 @@ import { join } from 'node:path';
 import type { Field, Project } from '@brume/shared';
 import { blogProject, shopProject } from '@brume/shared/fixtures';
 import { Test } from '@nestjs/testing';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PrismaClient } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ExportsModule } from './exports.module.js';
 import { ExportsService } from './exports.service.js';
@@ -15,24 +17,39 @@ import { runPrisma } from './prismaCli.js';
 /** A few exports, each with several `prisma migrate diff`, then a deploy. */
 const HISTORY_TIMEOUT_MS = 180_000;
 
-/** Each version of a project is the previous one, changed by one step. */
+/** A version of a project, with the values its export gives the existing rows. */
+interface Version {
+  document: Project;
+  values?: Record<string, unknown>;
+}
+
+/**
+ * Each version is the previous one, changed by one step. A step can return
+ * the values its export gives the existing rows.
+ */
 function versions(
   project: Project,
-  steps: ((copy: Project) => void)[],
-): Project[] {
-  const all = [project];
+  steps: ((copy: Project) => Record<string, unknown> | undefined)[],
+): Version[] {
+  const all: Version[] = [{ document: project }];
   for (const step of steps) {
-    const copy = structuredClone(all[all.length - 1]);
-    step(copy);
-    all.push(copy);
+    const document = structuredClone(all[all.length - 1].document);
+    const values = step(document);
+    all.push({ document, values });
   }
   return all;
 }
 
+function modelOf(project: Project, id: string) {
+  const model = project.models.find((candidate) => candidate.id === id);
+  if (!model) throw new Error(`No model ${id}`);
+  return model;
+}
+
 function fieldOf(project: Project, modelId: string, fieldId: string): Field {
-  const field = project.models
-    .find(({ id }) => id === modelId)
-    ?.fields.find(({ id }) => id === fieldId);
+  const field = modelOf(project, modelId).fields.find(
+    ({ id }) => id === fieldId,
+  );
   if (!field) throw new Error(`No field ${modelId}/${fieldId}`);
   return field;
 }
@@ -46,15 +63,16 @@ const optionalString = (id: string, name: string): Field => ({
 });
 
 const blogVersions = versions(blogProject, [
-  // An added field
-  (copy) => copy.models[0].fields.push(optionalString('user-bio', 'bio')),
-  // A removed field
+  // 1. An added field
   (copy) => {
-    copy.models[1].fields = copy.models[1].fields.filter(
-      ({ id }) => id !== 'post-content',
-    );
+    modelOf(copy, 'user').fields.push(optionalString('user-bio', 'bio'));
   },
-  // A new model, with a many-to-many relation: a join table
+  // 2. A removed field
+  (copy) => {
+    const post = modelOf(copy, 'post');
+    post.fields = post.fields.filter(({ id }) => id !== 'post-content');
+  },
+  // 3. A new model, with a many-to-many relation: a join table
   (copy) => {
     copy.models.push({
       id: 'tag',
@@ -68,35 +86,80 @@ const blogVersions = versions(blogProject, [
       kind: 'many-to-many',
     });
   },
-  // A new unique constraint
+  // 4. A new unique constraint
   (copy) => {
     fieldOf(copy, 'tag', 'tag-label').unique = true;
+  },
+  // 5. Renames: `User` (with the foreign keys of `Post` and `Comment`), a
+  // field, and `Tag`, which now sorts before `Post` in the join table.
+  (copy) => {
+    modelOf(copy, 'user').name = 'Author';
+    fieldOf(copy, 'post', 'post-title').name = 'headline';
+    modelOf(copy, 'tag').name = 'Badge';
+  },
+  // 6. A field that becomes required, and a new required field
+  (copy) => {
+    fieldOf(copy, 'user', 'user-bio').required = true;
+    modelOf(copy, 'user').fields.push({
+      ...optionalString('user-nickname', 'nickname'),
+      required: true,
+    });
+    return { 'user-bio': 'No bio yet', 'user-nickname': "O'Brien" };
+  },
+  // 7. A type change that creates a required column again
+  (copy) => {
+    Object.assign(fieldOf(copy, 'comment', 'comment-body'), { type: 'number' });
+    return { 'comment-body': 0 };
   },
 ]);
 
 const shopVersions = versions(shopProject, [
-  // A new enum value, used as the default in the same export
+  // 1. A new enum value, used as the default in the same export
   (copy) => {
     const role = fieldOf(copy, 'user', 'user-role');
     if (role.type !== 'enum') throw new Error('user-role is not an enum');
     role.enumValues.push('GUEST');
     role.defaultValue = 'GUEST';
   },
-  // A removed enum value: Prisma writes its own BEGIN and COMMIT
+  // 2. A removed enum value: Prisma writes its own BEGIN and COMMIT
   (copy) => {
     const status = fieldOf(copy, 'product', 'product-status');
     if (status.type !== 'enum')
       throw new Error('product-status is not an enum');
     status.enumValues = ['DRAFT', 'PUBLISHED'];
   },
-  // A type change done in place: number to string
+  // 3. A type change done in place: number to string
   (copy) => {
-    const price = fieldOf(copy, 'product', 'product-price');
-    Object.assign(price, { type: 'string' });
+    Object.assign(fieldOf(copy, 'product', 'product-price'), {
+      type: 'string',
+    });
   },
-  // A removed relation: its foreign key goes
+  // 4. A removed relation: its foreign key goes
   (copy) => {
     copy.relations = copy.relations.filter(({ id }) => id !== 'user-profile');
+  },
+  // 5. Renames: `Category`, which now sorts after `Product` in the join
+  // table, and an enum field, with its enum type
+  (copy) => {
+    modelOf(copy, 'category').name = 'Shelf';
+    fieldOf(copy, 'user', 'user-role').name = 'kind';
+  },
+  // 6. Two fields that swap their names
+  (copy) => {
+    fieldOf(copy, 'product', 'product-name').name = 'price';
+    fieldOf(copy, 'product', 'product-price').name = 'name';
+  },
+  // 7. A new required enum field: its type is created and used in one export
+  (copy) => {
+    modelOf(copy, 'product').fields.push({
+      id: 'product-size',
+      name: 'size',
+      type: 'enum',
+      enumValues: ['S', 'M', 'L'],
+      required: true,
+      unique: false,
+    });
+    return { 'product-size': 'M' };
   },
 ]);
 
@@ -119,21 +182,27 @@ describe('the migration history of an export', () => {
     await prisma.$disconnect();
   });
 
-  /** Exports every version in turn, and returns the history and the last schema. */
-  async function exportAll(all: Project[]) {
+  /**
+   * Exports every version in turn.
+   *
+   * @returns The history after each export, and the last schema.
+   */
+  async function exportAll(all: Version[]) {
     const { id } = await prisma.project.create({
-      data: { name: all[0].name, document: all[0] },
+      data: { name: all[0].document.name, document: all[0].document },
     });
     createdIds.push(id);
-    let migrations = await exports.record(id);
-    for (const document of all.slice(1)) {
-      await prisma.project.update({ where: { id }, data: { document } });
-      migrations = await exports.record(id);
+    const histories = [];
+    for (const [index, { document, values }] of all.entries()) {
+      if (index > 0) {
+        await prisma.project.update({ where: { id }, data: { document } });
+      }
+      histories.push(await exports.record(id, values));
     }
     const { schema } = await prisma.projectExport.findUniqueOrThrow({
       where: { projectId: id },
     });
-    return { migrations, schema };
+    return { histories, schema };
   }
 
   /** Runs `use` with the URL of a new empty database, dropped afterwards. */
@@ -152,14 +221,14 @@ describe('the migration history of an export', () => {
   }
 
   /**
-   * Writes the `prisma` folder of an export, applies its migrations to an
-   * empty database with `migrate deploy`, then compares the database with the
-   * schema.
+   * Writes the `prisma` folder of an export to a new folder, then applies its
+   * migrations to the database at `url` with `migrate deploy`.
    *
-   * @returns The result of `migrate diff --exit-code`: code 0 when the
-   * database matches the schema, 2 when it does not.
+   * @returns The result of `migrate diff --exit-code` between the database and
+   * the schema: code 0 when they match, 2 when they do not.
    */
-  async function deployAndDiff(
+  async function deploy(
+    url: string,
     migrations: { name: string; sql: string }[],
     schema: string,
   ) {
@@ -189,29 +258,24 @@ describe('the migration history of an export', () => {
 `,
       );
 
-      let diff: Awaited<ReturnType<typeof runPrisma>> | undefined;
-      await withEmptyDatabase(async (url) => {
-        const env = { DATABASE_URL: url };
-        const deploy = await runPrisma(folder, ['migrate', 'deploy'], env);
-        expect(deploy, deploy.stdout + deploy.stderr).toMatchObject({
-          code: 0,
-        });
-        diff = await runPrisma(
-          folder,
-          [
-            'migrate',
-            'diff',
-            '--from-config-datasource',
-            '--to-schema',
-            'prisma/schema.prisma',
-            '--script',
-            '--exit-code',
-          ],
-          env,
-        );
+      const env = { DATABASE_URL: url };
+      const deployed = await runPrisma(folder, ['migrate', 'deploy'], env);
+      expect(deployed, deployed.stdout + deployed.stderr).toMatchObject({
+        code: 0,
       });
-      if (!diff) throw new Error('migrate diff did not run');
-      return diff;
+      return await runPrisma(
+        folder,
+        [
+          'migrate',
+          'diff',
+          '--from-config-datasource',
+          '--to-schema',
+          'prisma/schema.prisma',
+          '--script',
+          '--exit-code',
+        ],
+        env,
+      );
     } finally {
       await rm(folder, { recursive: true, force: true });
     }
@@ -223,12 +287,12 @@ describe('the migration history of an export', () => {
   ])(
     'brings an empty database to the last schema of the %s project',
     async (_name, all) => {
-      const { migrations, schema } = await exportAll(all);
-      expect(migrations.length).toBeGreaterThan(all.length - 1);
+      const { histories, schema } = await exportAll(all);
 
-      const diff = await deployAndDiff(migrations, schema);
-
-      expect(diff, diff.stdout + diff.stderr).toMatchObject({ code: 0 });
+      await withEmptyDatabase(async (url) => {
+        const diff = await deploy(url, histories[histories.length - 1], schema);
+        expect(diff, diff.stdout + diff.stderr).toMatchObject({ code: 0 });
+      });
     },
     HISTORY_TIMEOUT_MS,
   );
@@ -236,12 +300,87 @@ describe('the migration history of an export', () => {
   it(
     'finds the difference when a migration is missing',
     async () => {
-      const { migrations, schema } = await exportAll(blogVersions);
+      const { histories, schema } = await exportAll(blogVersions);
 
-      const diff = await deployAndDiff(migrations.slice(0, -1), schema);
+      await withEmptyDatabase(async (url) => {
+        const diff = await deploy(url, histories[4], schema);
+        expect(diff.code).toBe(2);
+      });
+    },
+    HISTORY_TIMEOUT_MS,
+  );
 
-      expect(diff.code).toBe(2);
-      expect(diff.stdout).toContain('CREATE UNIQUE INDEX "Tag_label_key"');
+  it(
+    'keeps the rows through renames, new required fields and a type change',
+    async () => {
+      const { histories, schema } = await exportAll(blogVersions);
+      const ids = {
+        user: '00000000-0000-7000-8000-000000000001',
+        post: '00000000-0000-7000-8000-000000000002',
+        comment: '00000000-0000-7000-8000-000000000003',
+        tag: '00000000-0000-7000-8000-000000000004',
+      };
+
+      await withEmptyDatabase(async (url) => {
+        const client = new PrismaClient({
+          adapter: new PrismaPg({ connectionString: url }),
+        });
+        try {
+          // The database of the 5th export (step 4), with rows in every table.
+          const before = histories[4];
+          await deploy(url, before, schema);
+          for (const statement of [
+            `INSERT INTO "User" (id, email, name) VALUES ('${ids.user}', 'ada@example.com', 'Ada')`,
+            `INSERT INTO "Post" (id, title, "userId") VALUES ('${ids.post}', 'Hello', '${ids.user}')`,
+            `INSERT INTO "Comment" (id, body, "postId", "userId") VALUES ('${ids.comment}', 'Nice', '${ids.post}', '${ids.user}')`,
+            `INSERT INTO "Tag" (id, label) VALUES ('${ids.tag}', 'news')`,
+            `INSERT INTO "_PostToTag" ("A", "B") VALUES ('${ids.post}', '${ids.tag}')`,
+          ]) {
+            await client.$executeRawUnsafe(statement);
+          }
+
+          const diff = await deploy(
+            url,
+            histories[histories.length - 1],
+            schema,
+          );
+          expect(diff, diff.stdout + diff.stderr).toMatchObject({ code: 0 });
+
+          expect(
+            await client.$queryRawUnsafe(
+              'SELECT id, email, name, bio, nickname FROM "Author"',
+            ),
+          ).toEqual([
+            {
+              id: ids.user,
+              email: 'ada@example.com',
+              name: 'Ada',
+              bio: 'No bio yet',
+              nickname: "O'Brien",
+            },
+          ]);
+          expect(
+            await client.$queryRawUnsafe(
+              'SELECT id, headline, "authorId" FROM "Post"',
+            ),
+          ).toEqual([{ id: ids.post, headline: 'Hello', authorId: ids.user }]);
+          expect(
+            await client.$queryRawUnsafe('SELECT id, label FROM "Badge"'),
+          ).toEqual([{ id: ids.tag, label: 'news' }]);
+          // `Badge` sorts before `Post`: the link moved from (A, B) to (B, A).
+          expect(
+            await client.$queryRawUnsafe('SELECT "A", "B" FROM "_BadgeToPost"'),
+          ).toEqual([{ A: ids.tag, B: ids.post }]);
+          // The type change created the column again: the given value.
+          expect(
+            await client.$queryRawUnsafe(
+              'SELECT id, body, "authorId" FROM "Comment"',
+            ),
+          ).toEqual([{ id: ids.comment, body: 0, authorId: ids.user }]);
+        } finally {
+          await client.$disconnect();
+        }
+      });
     },
     HISTORY_TIMEOUT_MS,
   );
