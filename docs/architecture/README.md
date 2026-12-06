@@ -14,7 +14,7 @@ This folder holds the architecture and data diagrams of Brume. Diagrams are upda
 
 ## Components
 
-Solid arrows exist on `main`. Dashed arrows are planned: the table below gives their source.
+Solid arrows exist on `main`. Dashed arrows are planned: the table below gives their source. The generator already returns the files of the exported backend, but no app calls it yet.
 
 ```mermaid
 flowchart LR
