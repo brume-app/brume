@@ -11,7 +11,7 @@ function renderModelBlock(fields: Field[] = []) {
   const store = new ProjectStore({
     version: 1,
     name: 'Test',
-    models: [{ id: 'model-1', name: 'New model', fields }],
+    models: [{ id: 'model-1', name: 'NewModel', fields }],
     relations: [],
     layout: { 'model-1': { x: 0, y: 0 } },
   });
@@ -50,7 +50,7 @@ describe('ModelBlock', () => {
   it('renders an empty state when the model has no fields', () => {
     renderModelBlock([]);
 
-    expect(screen.getByText('New model')).toBeInTheDocument();
+    expect(screen.getByText('NewModel')).toBeInTheDocument();
     expect(screen.getByText('No fields yet')).toBeInTheDocument();
   });
 
