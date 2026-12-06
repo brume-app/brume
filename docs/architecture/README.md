@@ -27,25 +27,25 @@ flowchart LR
   exported["Exported backend<br/>Express, Prisma, Docker, CI"]
 
   user --> canvas
-  canvas --> shared
+  canvas -->|types only| shared
   api --> shared
   generator --> shared
   api -->|Prisma| db
   canvas -. "save and load" .-> api
   canvas -. "live issues" .-> generator
   api -. "export" .-> generator
-  generator -. "files" .-> exported
+  generator -->|files| exported
 ```
 
-| Part             | State   | What it does                                                                                                                      | Source                                                                                                                  |
-| ---------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Project document | Exists  | One versioned document, checked by `projectSchema` (Zod), is the single source of truth for the canvas, the API and the generator | [ADR-007](../adr/007-project-document.md)                                                                               |
-| API and database | Exists  | `GET /health`, and `GET`, `POST`, `PUT` on `/projects`. The API checks every document with `projectSchema` and stores it as JSONB | [ADR-003](../adr/003-postgresql-jsonb.md), [ADR-008](../adr/008-nestjs-backend.md), [ADR-009](../adr/009-prisma-orm.md) |
-| Generator        | Exists  | A pure library: `generate(project)` returns the files of a backend, or the issues of the project. Neither app calls it yet        | [ADR-012](../adr/012-generator-runtime.md), [generator README](../../packages/generator/README.md)                      |
-| Canvas store     | Planned | The canvas keeps the project in a Yjs document, the base of real-time collaboration                                               | [ADR-001](../adr/001-realtime-collaboration.md), [ADR-011](../adr/011-canvas-store.md), #48                             |
-| Save and load    | Planned | The canvas saves and loads projects through `/projects`                                                                           | #50                                                                                                                     |
-| Live issues      | Planned | The builder runs `validate` and shows each issue on its block                                                                     | [ADR-012](../adr/012-generator-runtime.md), #189                                                                        |
-| Export           | Planned | The API runs the generator again on the saved project, adds the migrations and builds the export. The browser is never trusted    | [ADR-012](../adr/012-generator-runtime.md), #194                                                                        |
+| Part             | State   | What it does                                                                                                                                                                        | Source                                                                                                                  |
+| ---------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Project document | Exists  | One versioned document, checked by `projectSchema` (Zod). The API stores it and the generator reads it. The canvas does not use it yet: it keeps its own React Flow state until #48 | [ADR-007](../adr/007-project-document.md)                                                                               |
+| API and database | Exists  | `GET /health`, `GET /projects`, `GET /projects/:id`, `POST /projects` and `PUT /projects/:id`. The API checks every document with `projectSchema` and stores it as JSONB            | [ADR-003](../adr/003-postgresql-jsonb.md), [ADR-008](../adr/008-nestjs-backend.md), [ADR-009](../adr/009-prisma-orm.md) |
+| Generator        | Exists  | A pure library: `generate(project)` returns the files of a backend, or the issues of the project. Neither app calls it yet                                                          | [ADR-012](../adr/012-generator-runtime.md), [generator README](../../packages/generator/README.md)                      |
+| Canvas store     | Planned | The canvas keeps the project in a Yjs document, the base of real-time collaboration                                                                                                 | [ADR-001](../adr/001-realtime-collaboration.md), [ADR-011](../adr/011-canvas-store.md), #48                             |
+| Save and load    | Planned | The canvas saves and loads projects through `/projects`                                                                                                                             | #50                                                                                                                     |
+| Live issues      | Planned | The builder runs `validate` and shows each issue on its block                                                                                                                       | [ADR-012](../adr/012-generator-runtime.md), #189                                                                        |
+| Export           | Planned | The API runs the generator again on the saved project, adds the migrations and builds the export. The browser is never trusted                                                      | [ADR-012](../adr/012-generator-runtime.md), #194                                                                        |
 
 ## From the canvas to a running backend
 
@@ -68,7 +68,7 @@ sequenceDiagram
   User->>Exported: docker compose up --build
 ```
 
-Today the user draws on the canvas and the API saves projects, but the builder does not call the API yet and there is no export endpoint: only the steps from `generate` onwards run, in the tests.
+Today the user draws on the canvas and the API saves projects, but the builder does not call the API yet and there is no export endpoint. Only `generate` runs, in the tests of the generator, which check the files it returns.
 
 ## Exported backend
 
