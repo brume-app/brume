@@ -9,6 +9,8 @@ export type {
   GenerateResult,
   GenerationIssue,
 } from './types.js';
+export { databaseObjects } from './databaseObjects.js';
+export type { DatabaseObject, DatabaseObjectKind } from './databaseObjects.js';
 export { validate };
 
 /**
