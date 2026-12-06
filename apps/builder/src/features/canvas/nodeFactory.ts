@@ -1,21 +1,18 @@
 import type { XYPosition } from '@xyflow/react';
-import { createField, type ModelNode } from '../model-block/ModelBlock';
+import type { Model } from '@brume/shared';
+import { createField } from '../model-block/ModelBlock';
 
-/** Creates an editable model node at a canvas position. */
+/** Creates a model in the project document at a canvas position. */
 export function createModelNode(
-  position: XYPosition,
-  label = 'New model',
-): ModelNode {
+  _position: XYPosition,
+  name = 'NewModel',
+): Model {
   return {
     id: crypto.randomUUID(),
-    type: 'model',
-    position,
-    data: {
-      label,
-      fields: [
-        createField({ name: 'id', required: true, unique: true }),
-        createField({ name: 'name' }),
-      ],
-    },
+    name,
+    fields: [
+      createField({ name: 'id', required: true, unique: true }),
+      createField({ name: 'name' }),
+    ],
   };
 }
