@@ -1,4 +1,4 @@
-import type { GeneratedFile } from './types';
+import type { GeneratedFile } from './types.js';
 
 /** Package name used when the project name has no letter or digit. */
 const DEFAULT_PACKAGE_NAME = 'backend';

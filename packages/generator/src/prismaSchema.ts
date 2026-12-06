@@ -4,7 +4,7 @@ import type {
   ParsedModel,
   ProjectModel,
   RelationField,
-} from './parse';
+} from './parse.js';
 
 /**
  * Prisma type of each field type, except `enum` fields, which use the enum

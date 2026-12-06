@@ -1,10 +1,10 @@
 import { blogProject, shopProject } from '@brume/shared/fixtures';
 import { describe, expect, it, vi } from 'vitest';
 import { validate as validateFromSubpath } from '@brume/generator/validate';
-import { generate, validate as validateFromEntry } from './index';
-import { validate } from './validate';
+import { generate, validate as validateFromEntry } from './index.js';
+import { validate } from './validate.js';
 
-vi.mock('./validate', { spy: true });
+vi.mock('./validate.js', { spy: true });
 
 describe('generate', () => {
   it.each([

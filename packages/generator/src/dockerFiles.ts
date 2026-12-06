@@ -1,4 +1,4 @@
-import type { GeneratedFile } from './types';
+import type { GeneratedFile } from './types.js';
 
 const DOCKERFILE = `# Build stage: install every dependency, generate the Prisma client, compile TypeScript, then drop the dev dependencies
 FROM node:26.13.1-alpine AS build
