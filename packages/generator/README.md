@@ -19,7 +19,20 @@ if (result.ok) {
 }
 ```
 
-`generate` is the only export, with its types:
+To check a project without generating its files, `validate` returns the same issues:
+
+```ts
+import { validate } from '@brume/generator/validate';
+
+const issues = validate(project); // [] when the project can be generated
+
+// Only when the user opens the preview:
+const { generate } = await import('@brume/generator');
+```
+
+Import `validate` from `@brume/generator/validate` in the builder. Imported from `@brume/generator`, it would put `generate` and every output step in the same chunk, and Vite could no longer load them on demand.
+
+The package exports `generate`, `validate` and these types from `@brume/generator`, and `validate` alone from `@brume/generator/validate`:
 
 | Type              | Content                                                                                                            |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -30,7 +43,7 @@ if (result.ok) {
 - **An invalid project is a result, not an exception.** Every issue is returned at once, so the canvas can show each one on its block.
 - **The project must already match `projectSchema`.** The canvas and the API check the shape of each item; the generator checks what the schema cannot: how items fit together.
 - **The output is deterministic.** The same project always gives the same files, byte for byte, sorted by path.
-- **It runs in Node and in the browser.** The canvas calls `generate` to show the issues on the blocks (#44). Only the tests use Node APIs.
+- **It runs in Node and in the browser** ([ADR-012](../../docs/adr/012-generator-runtime.md)). After each change, the canvas checks the project with `projectSchema`, then `validate`, to show the issues on the blocks (#44), and loads `generate` only for the preview of the generated API (#51). `apps/api` checks the saved project again when it exports, and has the final say. Only the tests use Node APIs.
 
 ## Pipeline
 
@@ -102,7 +115,7 @@ It reports:
 - a model or enum name that Prisma reserves: its scalar types, `Prisma`, `PrismaClient` and the JavaScript keywords (`RESERVED_TYPE_NAMES`);
 - two fields of a model with the same name, counting the fields the generator adds;
 - a generated enum name, or a name Prisma derives for a constraint, an index or a join table (`<Model>_pkey`, `<Model>_<field>_key`, `<Model>_<key>_fkey`, `<Model>_<key>_idx`, `_<A>To<B>_AB_pkey`…), longer than the 63 characters PostgreSQL allows, so that nothing is ever cut;
-- two derived names that are the same where PostgreSQL needs them unique (`A_b_c_key` for the field `c` of `A_b` and the field `b_c` of `A`);
+- two derived names that are the same where PostgreSQL needs them unique (`A_b_c_key` for the field `c` of `A_b` and the field `b_c` of `A`), table names included: a model named `User_pkey` takes the name of the primary key of `User`;
 - a string or JSON default with a NUL character or a broken Unicode character, which PostgreSQL or Prisma cannot store.
 
 The TSDoc of `validate` is the full list.
@@ -183,6 +196,7 @@ Measured on throwaway schemas, so nobody has to find them again:
 | Two models `User` and `user` pass `prisma validate`, but both become `prisma.user`                                                                                                                                                                                      | `validate` compares model names ignoring case                                       |
 | Enum and column names are written in full, and PostgreSQL cuts every name to 63 characters                                                                                                                                                                              | `validate` checks the length of enum names and of every name Prisma derives         |
 | Prisma cuts constraint, index and join table names to 63 characters itself, so two long names can become identical. `prisma validate` catches it for primary keys, unique keys and foreign keys, not for join tables                                                    | `validate` keeps every derived name within 63 characters, and checks for duplicates |
+| A model named like an index of another model (`User_pkey`, `User_email_key`) passes `prisma validate`, and the migration fails with `relation "User_pkey" already exists`: PostgreSQL keeps tables and indexes in one namespace                                         | `validate` counts table names among the derived names                               |
 | `@default(1e-7)` and `@default(1e+21)` are rejected, while JavaScript writes small and large numbers that way                                                                                                                                                           | `prismaSchema` writes numbers in plain digits                                       |
 | A NUL character passes `prisma validate`, but PostgreSQL rejects it in text and JSON                                                                                                                                                                                    | `validate` rejects it                                                               |
 | A lone surrogate fails `prisma validate` (`P1012`)                                                                                                                                                                                                                      | `validate` rejects it                                                               |
@@ -195,3 +209,13 @@ pnpm exec vitest run packages/generator
 ```
 
 No database is needed. The tests run the Prisma CLI of the same version as `apps/api` in temporary folders under `node_modules/.cache`, where the generated config can load `prisma/config`. The folders are deleted afterwards.
+
+### End-to-end test
+
+```sh
+pnpm test:e2e
+```
+
+`src/export.e2e.test.ts` generates the export of `blogProject`, writes it to a temporary folder and starts it with `docker compose up --build --wait`. It then checks that every model of the Prisma schema has a table and that `GET /health` answers `{ "status": "ok" }`. It needs Docker running, and `pnpm test` skips it. The stack gets its own Compose project name and free host ports, so it does not clash with the Brume stack. Afterwards, the containers, the volume, the image and the folder are removed. If `docker compose down` fails, the folder is kept and the error prints the command that cleans up.
+
+To keep the stack running, for a demo or to see why the test fails, run `BRUME_E2E_KEEP=1 pnpm test:e2e`. The test prints the folder, the URL of the server and the command that stops the stack.

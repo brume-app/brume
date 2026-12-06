@@ -39,12 +39,18 @@ interface LinkedRelation {
 }
 
 /**
- * Checks that a project is consistent before generation.
+ * Checks that a project is consistent before generation, without generating
+ * any file.
  *
  * @remarks
- * The project must already match `projectSchema`: this only checks what the
- * schema cannot, across items. Each issue points to the item to change, and
- * names the other side when two items collide. The checks are:
+ * `generate` runs it first and returns its issues, if any. The builder runs it
+ * alone after each change to show the issues on the canvas, and `apps/api`
+ * runs it again on the saved project before an export (ADR-012).
+ *
+ * The project must already match `projectSchema`, so check it with
+ * `projectSchema` first: this only checks what the schema cannot, across
+ * items. Each issue points to the item to change, and names the other side
+ * when two items collide. The checks are:
  *
  * - Two items (models, fields, relations) with the same `id`.
  * - A relation whose `from` or `to` is not a model id.
@@ -69,8 +75,11 @@ interface LinkedRelation {
  *   PostgreSQL would cut it, and two cut names can clash.
  * - Two of those names that are the same where PostgreSQL needs them unique:
  *   `A_b_c_key` is both the unique key of field `c` of `A_b` and of field
- *   `b_c` of `A`.
+ *   `b_c` of `A`. Tables count too, since PostgreSQL keeps tables and indexes
+ *   in one namespace: a model named `User_pkey` takes the name of the primary
+ *   key of `User`.
  *
+ * @param project - The project document, already checked with `projectSchema`.
  * @returns Every issue found, or an empty array if the project is valid.
  */
 export function validate(project: Project): GenerationIssue[] {
@@ -350,7 +359,7 @@ function fieldNameIssues(
   });
 }
 
-/** A name Prisma derives for a constraint, an index or a join table. */
+/** A name Prisma derives for a table, a constraint or an index. */
 interface DerivedName {
   name: string;
   /** The item to change, and how the message names it. */
@@ -361,20 +370,29 @@ interface DerivedName {
   global: boolean;
 }
 
-/** Every name Prisma derives, with Prisma's default naming (measured). */
+/**
+ * Every name Prisma derives, with Prisma's default naming (measured). The
+ * longest names of an item come first, so the issue `derivedNameIssues`
+ * reports for a name that is too long gives the whole cut the item needs.
+ */
 function derivedNames(
   project: Project,
   linked: LinkedRelation[],
 ): DerivedName[] {
   const names: DerivedName[] = [];
   project.models.forEach((model, m) => {
-    names.push({
-      name: `${model.name}_pkey`,
-      path: ['models', m, 'name'],
-      kind: 'primary key',
-      owner: { self: 'this model', other: `the model ${model.name}` },
-      global: true,
-    });
+    const owner = { self: 'this model', other: `the model ${model.name}` };
+    const path: Path = ['models', m, 'name'];
+    names.push(
+      {
+        name: `${model.name}_pkey`,
+        path,
+        kind: 'primary key',
+        owner,
+        global: true,
+      },
+      { name: model.name, path, kind: 'table', owner, global: true },
+    );
     model.fields.forEach((field, f) => {
       if (!field.unique) return;
       names.push({
@@ -414,11 +432,11 @@ function derivedNames(
       // Prisma sorts the model names by code point, like `sort()` does here.
       const table = `_${[from.name, to.name].sort().join('To')}`;
       names.push(
-        at(table, 'join table', true),
         at(`${table}_AB_pkey`, 'join table primary key', true),
         at(`${table}_B_index`, 'join table index', true),
         at(`${table}_A_fkey`, 'join table foreign key constraint', false),
         at(`${table}_B_fkey`, 'join table foreign key constraint', false),
+        at(table, 'join table', true),
       );
     }
   }
@@ -431,18 +449,21 @@ function derivedNameIssues(
 ): GenerationIssue[] {
   const names = derivedNames(project, linked);
   const limit = projectLimits.identifierLength;
-  // One issue per item: its longest names come first in `derivedNames`.
+  // One issue per item, for the first of its names that fails.
   const reported = new Set<string>();
-  const tooLongNames = names.filter((derived) => {
+  const firstForItem = (derived: DerivedName) => {
     const item = JSON.stringify(derived.path);
-    if (derived.name.length <= limit || reported.has(item)) return false;
+    if (reported.has(item)) return false;
     reported.add(item);
     return true;
-  });
+  };
+  const tooLongNames = names.filter(
+    (derived) => derived.name.length > limit && firstForItem(derived),
+  );
   const clashes = duplicates(
     names.filter((derived) => derived.global && derived.name.length <= limit),
     (derived) => derived.name,
-  );
+  ).filter(([derived]) => firstForItem(derived));
   return [
     ...tooLongNames.map((derived) =>
       issue(

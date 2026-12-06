@@ -36,9 +36,9 @@ const PRISMA_TYPES = {
  * - `many-to-many`: a list on each side; Prisma creates the join table.
  *
  * Relations are optional until they can be required (#119); the side of a
- * one-to-one without the key always stays optional, as Prisma requires. The output is laid
- * out exactly like `prisma format`, and the same project always gives the same
- * schema.
+ * one-to-one without the key always stays optional, as Prisma requires. The
+ * output is laid out exactly like `prisma format`, and the same project always
+ * gives the same schema.
  */
 export function prismaSchema(project: ProjectModel): string {
   const enums = project.models.flatMap((model) =>
