@@ -12,7 +12,9 @@ import {
   type EdgeChangeset,
   type XYPosition,
   type Connection,
+  type OnBeforeDelete,
 } from '@xyflow/react';
+import type { Relation } from '@brume/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import '@xyflow/react/dist/style.css';
 import { ModelBlock, type ModelNode } from '../model-block/ModelBlock';
@@ -32,6 +34,17 @@ import {
 
 const nodeTypes = { model: ModelBlock };
 const edgeTypes = { relation: RelationEdge };
+
+/** Indicates if an edge removal should be persisted separately. */
+export function shouldDeleteRelationIndependently(
+  relation: Relation | undefined,
+  deletingModelIds: ReadonlySet<string>,
+) {
+  return (
+    relation === undefined ||
+    (!deletingModelIds.has(relation.from) && !deletingModelIds.has(relation.to))
+  );
+}
 
 function CanvasContent() {
   const store = useProjectStore();
@@ -67,6 +80,17 @@ function CanvasContent() {
   const [nodes, setNodes] = useNodesState<ModelNode>(projectNodes);
   const [edges, setEdges] = useEdgesState<RelationEdgeModel>(projectEdges);
   const pointerDraggingNodeIds = useRef(new Set<string>());
+  const deletingModelIds = useRef(new Set<string>());
+
+  const handleBeforeDelete: OnBeforeDelete<
+    ModelNode,
+    RelationEdgeModel
+  > = async ({ nodes: nodesToDelete }) => {
+    for (const node of nodesToDelete) {
+      deletingModelIds.current.add(node.id);
+    }
+    return true;
+  };
 
   useEffect(() => {
     setNodes((currentNodes) => {
@@ -150,6 +174,7 @@ function CanvasContent() {
       if (change.type === 'remove') {
         pointerDraggingNodeIds.current.delete(change.id);
         store.deleteModel(change.id);
+        deletingModelIds.current.delete(change.id);
       } else if (change.type === 'position') {
         if (change.dragging === true) {
           pointerDraggingNodeIds.current.add(change.id);
@@ -167,7 +192,14 @@ function CanvasContent() {
   function handleEdgesChange(changes: EdgeChangeset<RelationEdgeModel>) {
     setEdges((currentEdges) => changes.applyTo(currentEdges));
     for (const change of changes.toArray()) {
-      if (change.type === 'remove') store.deleteRelation(change.id);
+      if (change.type !== 'remove') continue;
+
+      const relation = project.relations.find(({ id }) => id === change.id);
+      if (
+        shouldDeleteRelationIndependently(relation, deletingModelIds.current)
+      ) {
+        store.deleteRelation(change.id);
+      }
     }
   }
 
@@ -226,6 +258,7 @@ function CanvasContent() {
       <ReactFlow
         nodes={nodes}
         onNodesChange={handleNodesChange}
+        onBeforeDelete={handleBeforeDelete}
         nodeTypes={nodeTypes}
         edges={edges}
         onEdgesChange={handleEdgesChange}

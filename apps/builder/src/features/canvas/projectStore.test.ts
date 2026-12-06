@@ -185,6 +185,16 @@ describe('ProjectStore', () => {
     expect(store.getSnapshot().relations).toHaveLength(0);
   });
 
+  it('undoes deleting a model together with its connected relations', () => {
+    const store = createRelationStore();
+
+    store.deleteModel('model-1');
+    store.undo();
+
+    expect(store.getSnapshot().models).toHaveLength(2);
+    expect(store.getSnapshot().relations).toEqual([testRelation]);
+  });
+
   it('loads a project outside undo history', () => {
     const store = createStore();
     store.load({

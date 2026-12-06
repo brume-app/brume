@@ -486,8 +486,3 @@ export class ProjectStore {
     };
   }
 }
-
-// test(canvas): update tests to use queryByDisplayValue for model names
-// fix(canvas): implement undo boundaries aruond discrete store mutations
-// feat(projectStore): implement undo/redo functionality and improve transaction handling
-// fix(model-block): change model name display to use input value instead of span

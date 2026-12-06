@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { Canvas } from './Canvas';
+import { Canvas, shouldDeleteRelationIndependently } from './Canvas';
 
 describe('Canvas', () => {
   it('starts with no model blocks', () => {
@@ -32,6 +32,23 @@ describe('Canvas', () => {
     await waitFor(() =>
       expect(screen.queryByRole('group')).not.toBeInTheDocument(),
     );
+  });
+
+  it('does not remove a relation separately when a linked model is being removed', () => {
+    const relation = {
+      id: 'relation-1',
+      from: 'model-1',
+      to: 'model-2',
+      kind: 'one-to-many' as const,
+    };
+
+    expect(
+      shouldDeleteRelationIndependently(relation, new Set(['model-1'])),
+    ).toBe(false);
+    expect(
+      shouldDeleteRelationIndependently(relation, new Set(['model-2'])),
+    ).toBe(false);
+    expect(shouldDeleteRelationIndependently(relation, new Set())).toBe(true);
   });
 
   it('keeps keyboard-moved blocks in their project position after editing', async () => {
