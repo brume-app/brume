@@ -12,10 +12,7 @@ export function createModelNode(
     position,
     data: {
       label,
-      fields: [
-        createField({ name: 'id', required: true, unique: true }),
-        createField({ name: 'name' }),
-      ],
+      fields: [createField({ name: 'name' })],
     },
   };
 }

@@ -1,4 +1,4 @@
-import { fieldSchema, type Field, type Project } from '@brume/shared';
+import type { Field, Project } from '@brume/shared';
 import type { ModelNode, ModelNodeData } from '../model-block/ModelBlock';
 import type { RelationEdgeModel } from './RelationEdge';
 
@@ -79,15 +79,7 @@ function toProjectField(field: ModelNodeData['fields'][number]): Field {
       break;
   }
 
-  const parsed = fieldSchema.safeParse(candidate);
-  if (parsed.success) return parsed.data;
-
-  const fallback =
-    field.type === 'enum'
-      ? { ...base, type: 'enum' as const, enumValues: ['VALUE'] }
-      : { ...base, type: field.type };
-  const fallbackParsed = fieldSchema.safeParse(fallback);
-  return fallbackParsed.success ? fallbackParsed.data : (fallback as Field);
+  return candidate as Field;
 }
 
 /** Builds the project document consumed by generator validation from canvas state. */
