@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import type { Project } from '@brume/shared';
 import { blogProject } from '@brume/shared/fixtures';
 import {
+  ConflictException,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -157,7 +158,44 @@ describe('ExportsService', () => {
         message: 'The export cannot keep the existing rows',
         issues: [{ path: ['models', 0, 'fields', 2] }],
       });
-      expect(await exports.record(id, { 'user-nickname': 'anon' })).toEqual([
+      expect(
+        await exports.record(id, { values: { 'user-nickname': 'anon' } }),
+      ).toEqual([
+        first,
+        expect.objectContaining({ name: expect.stringMatching(/_update$/) }),
+      ]);
+    },
+    EXPORT_TIMEOUT_MS,
+  );
+
+  it(
+    'refuses an export that loses data the user did not confirm, and records nothing',
+    async () => {
+      const id = await saved(blogProject);
+      const [first] = await exports.record(id);
+      const withoutContent = structuredClone(blogProject);
+      withoutContent.models[1].fields.splice(1, 1);
+      await save(id, withoutContent);
+
+      const error = await exports
+        .record(id, { confirmed: ['field-removed:post-title'] })
+        .catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toEqual({
+        statusCode: 409,
+        error: 'Conflict',
+        message: 'Confirm the changes that lose data',
+        changes: [
+          expect.objectContaining({ id: 'field-removed:post-content' }),
+        ],
+      });
+      expect(
+        await prisma.exportMigration.count({ where: { projectId: id } }),
+      ).toBe(1);
+      expect(
+        await exports.record(id, { confirmed: ['field-removed:post-content'] }),
+      ).toEqual([
         first,
         expect.objectContaining({ name: expect.stringMatching(/_update$/) }),
       ]);

@@ -108,7 +108,9 @@ describe('planExport', () => {
         post.fields = post.fields.filter(({ id }) => id !== 'post-content');
       });
 
-      const { migrations } = await planExport(previous, project);
+      const { migrations } = await planExport(previous, project, {
+        confirmed: ['field-removed:post-content'],
+      });
 
       expect(statements(migrations[0].sql)).toEqual([
         'ALTER TABLE "Post" DROP COLUMN "content";',
@@ -158,7 +160,9 @@ describe('planExport', () => {
         status.enumValues = ['DRAFT', 'PUBLISHED'];
       });
 
-      const { migrations } = await planExport(previous, project);
+      const { migrations } = await planExport(previous, project, {
+        confirmed: ['enum-value-removed:product-status:ARCHIVED'],
+      });
 
       const [{ sql }] = migrations;
       expect(sql).toContain('CREATE TYPE "ProductStatus_new"');
@@ -213,7 +217,7 @@ describe('planExport', () => {
       });
 
       const { migrations } = await planExport(previous, project, {
-        'user-nickname': "O'Brien",
+        values: { 'user-nickname': "O'Brien" },
       });
 
       expect(statements(migrations[0].sql)).toEqual([
@@ -234,7 +238,7 @@ describe('planExport', () => {
       const previous = await exportedOnce(optionalRole);
 
       const { migrations } = await planExport(previous, shopProject, {
-        'user-role': 'ADMIN',
+        values: { 'user-role': 'ADMIN' },
       });
 
       expect(statements(migrations[0].sql)).toEqual([
