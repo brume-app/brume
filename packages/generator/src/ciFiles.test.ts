@@ -18,6 +18,7 @@ interface Job {
 
 interface Workflow {
   on: Record<string, unknown>;
+  concurrency: Record<string, string>;
   permissions: Record<string, string>;
   jobs: Record<string, Job>;
 }
@@ -64,10 +65,12 @@ describe('ciFiles', () => {
     expect(permissions).toEqual({ contents: 'read' });
   });
 
-  it('cancels a run in progress only on pull requests', () => {
-    expect(workflowContent()).toContain(
-      "cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
-    );
+  it('cancels a run in progress only on pull requests, and gives each push to main its own group', () => {
+    expect(workflow().concurrency).toEqual({
+      group:
+        "ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}",
+      'cancel-in-progress': "${{ github.event_name == 'pull_request' }}",
+    });
   });
 
   it('gives every job a runner and a timeout', () => {

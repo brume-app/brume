@@ -19,9 +19,10 @@ on:
   push:
     branches: [main]
 
+# A new push cancels the run of the previous one on a pull request. Each push to
+# main has its own group, so every commit of main gets a result.
 concurrency:
-  group: ci-\${{ github.ref }}
-  # A new push cancels the run of the previous one on a pull request, never on main
+  group: ci-\${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: \${{ github.event_name == 'pull_request' }}
 
 permissions:
