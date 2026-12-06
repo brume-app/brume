@@ -21,7 +21,7 @@ describe('Canvas', () => {
     expect(screen.getByDisplayValue('id')).toBeInTheDocument();
   });
 
-  it('searches model names and focuses a matching result', async () => {
+  it('searches model names and returns a matching result', async () => {
     const user = userEvent.setup();
     render(<Canvas />);
 
