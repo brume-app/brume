@@ -5,7 +5,7 @@ import { createField } from '../model-block/ModelBlock';
 /** Creates a model in the project document at a canvas position. */
 export function createModelNode(
   _position: XYPosition,
-  name = 'New model',
+  name = 'NewModel',
 ): Model {
   return {
     id: crypto.randomUUID(),

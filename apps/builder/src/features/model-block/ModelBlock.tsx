@@ -1,5 +1,6 @@
 import type { Field, FieldType, Model } from '@brume/shared';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
+import { useState } from 'react';
 import { useProjectStore } from '../canvas/projectStoreContext';
 
 export const FIELD_TYPES: FieldType[] = [
@@ -56,6 +57,7 @@ export function createField(overrides: Partial<Omit<Field, 'id'>> = {}): Field {
 export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
   const store = useProjectStore();
   const fields = data.model.fields;
+  const [numberDrafts, setNumberDrafts] = useState<Record<string, string>>({});
 
   function addField() {
     store.addField(id, createField());
@@ -69,6 +71,14 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
     store.updateField(id, fieldId, changes);
   }
 
+  function clearNumberDraft(fieldId: string) {
+    setNumberDrafts((drafts) =>
+      Object.fromEntries(
+        Object.entries(drafts).filter(([key]) => key !== fieldId),
+      ),
+    );
+  }
+
   function defaultValueText(field: Field) {
     return 'defaultValue' in field && field.defaultValue !== undefined
       ? String(field.defaultValue)
@@ -77,8 +87,20 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
 
   function updateDefaultValue(field: Field, value: string) {
     if (field.type === 'number') {
-      const parsed = value === '' ? undefined : Number(value);
-      updateField(field.id, { defaultValue: parsed } as Partial<Field>);
+      setNumberDrafts((drafts) => ({ ...drafts, [field.id]: value }));
+      if (value === '') {
+        updateField(field.id, { defaultValue: undefined } as Partial<Field>);
+        return;
+      }
+
+      const isCompleteNumber =
+        /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value);
+      if (isCompleteNumber) {
+        const parsed = Number(value);
+        if (Number.isFinite(parsed)) {
+          updateField(field.id, { defaultValue: parsed } as Partial<Field>);
+        }
+      }
     } else if (field.type === 'boolean') {
       updateField(field.id, {
         defaultValue: value === 'true',
@@ -182,11 +204,12 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                       className="nodrag"
                       aria-label="Field type"
                       value={field.type}
-                      onChange={(event) =>
+                      onChange={(event) => {
+                        clearNumberDraft(field.id);
                         updateField(field.id, {
                           type: event.target.value as FieldType,
-                        } as Partial<Field>)
-                      }
+                        } as Partial<Field>);
+                      }}
                       style={{ padding: '6px 8px' }}
                     >
                       {FIELD_TYPES.map((type) => (
@@ -204,7 +227,11 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                     <input
                       className="nodrag"
                       aria-label="Field default"
-                      value={defaultValueText(field)}
+                      value={
+                        field.type === 'number'
+                          ? (numberDrafts[field.id] ?? defaultValueText(field))
+                          : defaultValueText(field)
+                      }
                       onChange={(event) =>
                         updateDefaultValue(field, event.target.value)
                       }

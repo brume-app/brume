@@ -7,7 +7,7 @@ describe('Canvas', () => {
   it('starts with no model blocks', () => {
     render(<Canvas />);
 
-    expect(screen.queryByText('New model')).not.toBeInTheDocument();
+    expect(screen.queryByText('NewModel')).not.toBeInTheDocument();
   });
 
   it('adds a model block when activating the palette button', async () => {
@@ -16,7 +16,7 @@ describe('Canvas', () => {
 
     await user.click(screen.getByRole('button', { name: 'Model' }));
 
-    expect(screen.getByText('New model')).toBeInTheDocument();
+    expect(screen.getByText('NewModel')).toBeInTheDocument();
     expect(screen.getByDisplayValue('id')).toBeInTheDocument();
   });
 
@@ -67,7 +67,7 @@ describe('Canvas', () => {
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() =>
       expect(screen.getByRole('textbox', { name: 'Model name' })).toHaveValue(
-        'New model',
+        'NewModel',
       ),
     );
     expect(node.style.transform).toBe(movedTransform);
@@ -88,7 +88,7 @@ describe('Canvas', () => {
       },
     });
 
-    expect(screen.getAllByText('New model')).toHaveLength(1);
+    expect(screen.getAllByText('NewModel')).toHaveLength(1);
   });
 
   it('adds, edits and removes a field from a model block', async () => {

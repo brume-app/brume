@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
 import { ReactFlowProvider, type NodeProps } from '@xyflow/react';
 import { describe, expect, it } from 'vitest';
 import type { Field } from '@brume/shared';
@@ -33,13 +34,16 @@ function renderModelBlock(fields: Field[] = []) {
     positionAbsoluteY: 0,
   };
 
-  return render(
-    <ProjectStoreContext.Provider value={store}>
-      <ReactFlowProvider>
-        <ModelBlock {...props} />
-      </ReactFlowProvider>
-    </ProjectStoreContext.Provider>,
-  );
+  return {
+    store,
+    ...render(
+      <ProjectStoreContext.Provider value={store}>
+        <ReactFlowProvider>
+          <ModelBlock {...props} />
+        </ReactFlowProvider>
+      </ProjectStoreContext.Provider>,
+    ),
+  };
 }
 
 describe('ModelBlock', () => {
@@ -72,6 +76,45 @@ describe('ModelBlock', () => {
 
     expect(screen.getByDisplayValue('id')).toBeInTheDocument();
     expect(screen.getByDisplayValue('name')).toBeInTheDocument();
+  });
+
+  it('keeps incomplete number defaults as text drafts', async () => {
+    const user = userEvent.setup();
+    const { store } = renderModelBlock([
+      {
+        id: 'field-1',
+        name: 'quantity',
+        type: 'number',
+        required: false,
+        unique: false,
+      },
+    ]);
+    const input = screen.getByLabelText('Field default');
+
+    await user.type(input, '-');
+    expect(input).toHaveValue('-');
+    expect(store.getSnapshot().models[0].fields[0]).not.toHaveProperty(
+      'defaultValue',
+    );
+
+    await user.clear(input);
+    await user.type(input, '1.');
+    expect(input).toHaveValue('1.');
+    expect(store.getSnapshot().models[0].fields[0]).toMatchObject({
+      defaultValue: 1,
+    });
+
+    await user.type(input, '5');
+    expect(input).toHaveValue('1.5');
+    expect(store.getSnapshot().models[0].fields[0]).toMatchObject({
+      defaultValue: 1.5,
+    });
+
+    await user.clear(input);
+    expect(input).toHaveValue('');
+    expect(store.getSnapshot().models[0].fields[0]).not.toHaveProperty(
+      'defaultValue',
+    );
   });
 
   it('prevents interactive controls from dragging the node', () => {
