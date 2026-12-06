@@ -22,12 +22,17 @@ if (result.ok) {
 To check a project without generating its files, `validate` returns the same issues:
 
 ```ts
-import { validate } from '@brume/generator';
+import { validate } from '@brume/generator/validate';
 
 const issues = validate(project); // [] when the project can be generated
+
+// Only when the user opens the preview:
+const { generate } = await import('@brume/generator');
 ```
 
-The package exports `generate`, `validate` and these types:
+Import `validate` from `@brume/generator/validate` in the builder. Imported from `@brume/generator`, it would put `generate` and every output step in the same chunk, and Vite could no longer load them on demand.
+
+The package exports `generate`, `validate` and these types from `@brume/generator`, and `validate` alone from `@brume/generator/validate`:
 
 | Type              | Content                                                                                                            |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------ |

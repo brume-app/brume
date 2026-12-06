@@ -1,5 +1,6 @@
 import { blogProject, shopProject } from '@brume/shared/fixtures';
 import { describe, expect, it, vi } from 'vitest';
+import { validate as validateFromSubpath } from '@brume/generator/validate';
 import { generate, validate as validateFromEntry } from './index';
 import { validate } from './validate';
 
@@ -55,5 +56,9 @@ describe('validate', () => {
 
     expect(issues).not.toEqual([]);
     expect(await generate(project)).toEqual({ ok: false, issues });
+  });
+
+  it('is also exported alone, so the builder can load generate on demand', () => {
+    expect(validateFromSubpath).toBe(validateFromEntry);
   });
 });
