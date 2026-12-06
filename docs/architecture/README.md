@@ -45,7 +45,7 @@ flowchart LR
 | Canvas store     | Planned | The canvas keeps the project in a Yjs document, the base of real-time collaboration                                                                                                 | [ADR-001](../adr/001-realtime-collaboration.md), [ADR-011](../adr/011-canvas-store.md), #48                             |
 | Save and load    | Planned | The canvas saves and loads projects through `/projects`                                                                                                                             | #50                                                                                                                     |
 | Live issues      | Planned | The builder runs `validate` and shows each issue on its block                                                                                                                       | [ADR-012](../adr/012-generator-runtime.md), #189, #44 (#155)                                                            |
-| Export           | Planned | The API runs the generator again on the saved project, adds the migrations and builds the export. The browser is never trusted                                                      | [ADR-012](../adr/012-generator-runtime.md), #194                                                                        |
+| Export           | Planned | The API runs the generator again on the saved project, adds the migrations and builds the export. The browser is never trusted                                                      | [ADR-012](../adr/012-generator-runtime.md), [ADR-013](../adr/013-exported-database-migrations.md), #194                 |
 
 ## From the canvas to a running backend
 
@@ -91,7 +91,7 @@ flowchart LR
   client(["Client"]) -->|"127.0.0.1:3000"| app
 ```
 
-`prisma db push` is an intermediate step: versioned migrations, applied by a one-off `migrate` service, will replace it (#195).
+`prisma db push` is an intermediate step: versioned migrations, applied by a one-off `migrate` service, will replace it ([ADR-013](../adr/013-exported-database-migrations.md), #195).
 
 ## Environments
 
