@@ -58,6 +58,10 @@ describe('ciFiles', () => {
     ]);
   });
 
+  it('matches the sample workflow', async () => {
+    await expect(workflowContent()).toMatchFileSnapshot('__snapshots__/ci.yml');
+  });
+
   it('runs on pull requests and on pushes to main, with read-only permissions', () => {
     const { on, permissions } = workflow();
 
