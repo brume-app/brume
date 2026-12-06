@@ -337,6 +337,8 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
             className="nodrag"
             aria-label="Model name"
             value={data.model.name}
+            onFocus={() => store.undoManager.stopCapturing()}
+            onBlur={() => store.undoManager.stopCapturing()}
             onChange={(event) =>
               store.updateModel(id, { name: event.target.value })
             }
@@ -374,6 +376,8 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                       className="nodrag"
                       aria-label="Field name"
                       value={field.name}
+                      onFocus={() => store.undoManager.stopCapturing()}
+                      onBlur={() => store.undoManager.stopCapturing()}
                       onChange={(event) =>
                         updateField(field.id, {
                           name: event.target.value,
@@ -535,7 +539,9 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                         onChange={(event) =>
                           updateDefaultValue(field, event.target.value)
                         }
+                        onFocus={() => store.undoManager.stopCapturing()}
                         onBlur={() => {
+                          store.undoManager.stopCapturing();
                           if (field.type === 'number') {
                             commitNumberDraft(field.id);
                           } else if (field.type === 'json') {
