@@ -96,9 +96,30 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
 
   function updateField(fieldId: string, changes: Partial<ModelField>) {
     updateFields((currentFields) =>
-      currentFields.map((field) =>
-        field.id === fieldId ? { ...field, ...changes } : field,
-      ),
+      currentFields.map((field) => {
+        if (field.id !== fieldId) return field;
+
+        const nextField = { ...field, ...changes };
+        if (changes.type) {
+          if (changes.type === 'string') {
+            nextField.validation = {
+              min: field.validation?.min,
+              max: field.validation?.max,
+              regex: field.validation?.regex,
+            };
+          } else if (changes.type === 'number') {
+            nextField.validation = {
+              min: field.validation?.min,
+              max: field.validation?.max,
+            };
+          } else {
+            nextField.validation = undefined;
+          }
+          if (changes.type !== field.type) nextField.defaultValue = '';
+        }
+
+        return nextField;
+      }),
     );
   }
 

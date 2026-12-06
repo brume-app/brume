@@ -16,7 +16,11 @@ import '@xyflow/react/dist/style.css';
 import { generate } from '@brume/generator';
 import { ModelBlock, type ModelNode } from '../model-block/ModelBlock';
 import { BLOCK_DRAG_TYPE, BlockPalette } from './BlockPalette';
-import { arrangeModelNodes, createModelNode } from './nodeFactory';
+import {
+  arrangeModelNodes,
+  createModelNode,
+  getNextModelPosition,
+} from './nodeFactory';
 import { createCanvasProject } from './canvasProject';
 import {
   createRelationEdge,
@@ -123,16 +127,10 @@ function CanvasContent() {
       return;
     }
 
-    setNodes((currentNodes) => {
-      const index = currentNodes.length;
-      return [
-        ...currentNodes,
-        createModelNode({
-          x: 80 + (index % 4) * 320,
-          y: 80 + Math.floor(index / 4) * 220,
-        }),
-      ];
-    });
+    setNodes((currentNodes) => [
+      ...currentNodes,
+      createModelNode(getNextModelPosition(currentNodes)),
+    ]);
   }
 
   function handleArrangeModels() {
