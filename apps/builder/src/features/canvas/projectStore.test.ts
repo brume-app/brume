@@ -79,6 +79,23 @@ describe('ProjectStore', () => {
     expect(store.getSnapshot().layout['model-1']).toEqual({ x: 0, y: 0 });
   });
 
+  it('keeps quick layout changes in separate undo steps', () => {
+    const store = new ProjectStore({
+      version: 1,
+      name: 'Test',
+      models: [{ id: 'model-1', name: 'User', fields: [] }],
+      relations: [],
+      layout: { 'model-1': { x: 0, y: 0 } },
+    });
+
+    store.updateLayouts({ 'model-1': { x: 100, y: 50 } });
+    store.updateLayouts({ 'model-1': { x: 200, y: 100 } });
+
+    store.undo();
+
+    expect(store.getSnapshot().layout['model-1']).toEqual({ x: 100, y: 50 });
+  });
+
   it('deletes layout and relations with their model', () => {
     const store = new ProjectStore({
       version: 1,

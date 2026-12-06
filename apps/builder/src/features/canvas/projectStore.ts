@@ -208,6 +208,7 @@ export class ProjectStore {
   }
 
   updateLayouts(layout: Record<string, Position>) {
+    this.undoManager.stopCapturing();
     this.doc.transact(() => {
       for (const [modelId, position] of Object.entries(layout)) {
         const current = this.layout.get(modelId);
@@ -216,6 +217,7 @@ export class ProjectStore {
         }
       }
     });
+    this.undoManager.stopCapturing();
   }
 
   private emit = () => {
