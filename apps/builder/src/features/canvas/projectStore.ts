@@ -9,20 +9,45 @@ import type {
 } from '@brume/shared';
 import * as Y from 'yjs';
 
+/**
+ * Plain project data exposed to canvas components after a Yjs transaction.
+ */
 export type ProjectSnapshot = Project;
 
+/**
+ * Holds the canvas project in a Yjs document and exposes document operations.
+ *
+ * React Flow nodes and edges should be derived from the snapshot returned by
+ * {@link getSnapshot}; edits should go through this store.
+ */
 export class ProjectStore {
+  /** The Yjs document containing the project. */
   readonly doc = new Y.Doc();
+
+  /** Project version and name. */
   readonly meta: Y.Map<unknown>;
+
+  /** Models and their fields, in project order. */
   readonly models: Y.Array<Y.Map<unknown>>;
+
+  /** Relations between models. */
   readonly relations: Y.Array<Y.Map<unknown>>;
+
+  /** Canvas positions keyed by model id. */
   readonly layout: Y.Map<Position>;
+
+  /** Undo manager for local project changes. */
   readonly undoManager: Y.UndoManager;
 
   private listeners = new Set<() => void>();
   private snapshot: ProjectSnapshot;
   private readonly networkOrigin = Symbol('network');
 
+  /**
+   * Creates the store and initializes its document from a project.
+   *
+   * @param initialProject - Initial document data; defaults to an empty project.
+   */
   constructor(
     initialProject: Project = {
       version: 1,
@@ -53,11 +78,20 @@ export class ProjectStore {
     this.undoManager.on('stack-cleared', this.emit);
   }
 
+  /**
+   * Subscribes to project snapshot and undo-history changes.
+   *
+   * @param listener - Callback invoked when the store changes.
+   * @returns A function that removes the subscription.
+   */
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   };
 
+  /**
+   * Returns the latest plain project snapshot.
+   */
   getSnapshot = () => this.snapshot;
 
   canUndo = () => this.undoManager.undoStack.length > 0;
@@ -66,6 +100,11 @@ export class ProjectStore {
   undo = () => this.undoManager.undo();
   redo = () => this.undoManager.redo();
 
+  /**
+   * Replaces the document contents and clears undo history.
+   *
+   * @param project - Project data to load into the document.
+   */
   load(project: Project) {
     this.doc.transact(() => {
       this.meta.set('version', project.version);
@@ -87,6 +126,12 @@ export class ProjectStore {
     this.undoManager.clear();
   }
 
+  /**
+   * Adds a model and its canvas position in one transaction.
+   *
+   * @param model - Model data to add.
+   * @param position - Initial canvas position for the model.
+   */
   addModel(model: Model, position: Position) {
     this.doc.transact(() => {
       this.models.push([this.modelToMap(model)]);
@@ -94,6 +139,11 @@ export class ProjectStore {
     });
   }
 
+  /**
+   * Deletes a model, its position, and relations connected to it.
+   *
+   * @param modelId - Id of the model to delete.
+   */
   deleteModel(modelId: string) {
     this.doc.transact(() => {
       const index = this.findModelIndex(modelId);
@@ -113,6 +163,12 @@ export class ProjectStore {
     });
   }
 
+  /**
+   * Applies model property changes.
+   *
+   * @param modelId - Id of the model to update.
+   * @param changes - Model properties to update.
+   */
   updateModel(modelId: string, changes: Partial<Pick<Model, 'name'>>) {
     this.doc.transact(() => {
       const model = this.findModel(modelId);
@@ -121,6 +177,12 @@ export class ProjectStore {
     });
   }
 
+  /**
+   * Adds a field to a model.
+   *
+   * @param modelId - Id of the model that will contain the field.
+   * @param field - Field data to add.
+   */
   addField(modelId: string, field: Field) {
     this.doc.transact(() => {
       const model = this.findModel(modelId);
@@ -130,6 +192,13 @@ export class ProjectStore {
     });
   }
 
+  /**
+   * Applies field changes, keeping type-specific properties consistent.
+   *
+   * @param modelId - Id of the model containing the field.
+   * @param fieldId - Id of the field to update.
+   * @param changes - Field properties to update.
+   */
   updateField(modelId: string, fieldId: string, changes: Partial<Field>) {
     this.doc.transact(() => {
       const model = this.findModel(modelId);
@@ -163,6 +232,12 @@ export class ProjectStore {
     });
   }
 
+  /**
+   * Removes a field from a model.
+   *
+   * @param modelId - Id of the model containing the field.
+   * @param fieldId - Id of the field to remove.
+   */
   removeField(modelId: string, fieldId: string) {
     this.doc.transact(() => {
       const model = this.findModel(modelId);
@@ -178,12 +253,23 @@ export class ProjectStore {
     });
   }
 
+  /**
+   * Adds a relation between models.
+   *
+   * @param relation - Relation data to add.
+   */
   addRelation(relation: Relation) {
     this.doc.transact(() => {
       this.relations.push([this.relationToMap(relation)]);
     });
   }
 
+  /**
+   * Changes a relation's cardinality.
+   *
+   * @param relationId - Id of the relation to update.
+   * @param kind - New relation cardinality.
+   */
   updateRelation(relationId: string, kind: RelationKind) {
     this.doc.transact(() => {
       for (let index = 0; index < this.relations.length; index += 1) {
@@ -196,6 +282,11 @@ export class ProjectStore {
     });
   }
 
+  /**
+   * Removes a relation.
+   *
+   * @param relationId - Id of the relation to remove.
+   */
   deleteRelation(relationId: string) {
     this.doc.transact(() => {
       for (let index = 0; index < this.relations.length; index += 1) {
@@ -207,6 +298,11 @@ export class ProjectStore {
     });
   }
 
+  /**
+   * Updates one or more model positions as a single undo step.
+   *
+   * @param layout - Positions keyed by model id.
+   */
   updateLayouts(layout: Record<string, Position>) {
     this.undoManager.stopCapturing();
     this.doc.transact(() => {

@@ -9,6 +9,7 @@ import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { useState } from 'react';
 import { useProjectStore } from '../canvas/projectStoreContext';
 
+/** Supported field types for model fields. */
 export const FIELD_TYPES: FieldType[] = [
   'string',
   'number',
