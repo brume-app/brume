@@ -83,6 +83,22 @@ describe('ProjectStore', () => {
     expect(store.getSnapshot().models).toHaveLength(1);
   });
 
+  it('keeps quick model additions in separate undo steps', () => {
+    const store = createStore();
+    store.addModel({ id: 'model-1', name: 'User', fields: [] }, { x: 0, y: 0 });
+    store.addModel(
+      { id: 'model-2', name: 'Post', fields: [] },
+      { x: 100, y: 0 },
+    );
+
+    store.undo();
+
+    expect(store.getSnapshot().models).toEqual([
+      { id: 'model-1', name: 'User', fields: [] },
+    ]);
+    expect(store.getSnapshot().layout).toEqual({ 'model-1': { x: 0, y: 0 } });
+  });
+
   it('stores final model positions as an undoable layout change', () => {
     const store = new ProjectStore({
       version: 1,

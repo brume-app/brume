@@ -94,10 +94,14 @@ export class ProjectStore {
    */
   getSnapshot = () => this.snapshot;
 
+  /** Returns whether an undo operation is available. */
   canUndo = () => this.undoManager.undoStack.length > 0;
+  /** Returns whether a redo operation is available. */
   canRedo = () => this.undoManager.redoStack.length > 0;
 
+  /** Undoes the last local change. */
   undo = () => this.undoManager.undo();
+  /** Redoes the last undone change. */
   redo = () => this.undoManager.redo();
 
   /**
@@ -133,7 +137,7 @@ export class ProjectStore {
    * @param position - Initial canvas position for the model.
    */
   addModel(model: Model, position: Position) {
-    this.doc.transact(() => {
+    this.transactUndoable(() => {
       this.models.push([this.modelToMap(model)]);
       this.layout.set(model.id, position);
     });
@@ -145,7 +149,7 @@ export class ProjectStore {
    * @param modelId - Id of the model to delete.
    */
   deleteModel(modelId: string) {
-    this.doc.transact(() => {
+    this.transactUndoable(() => {
       const index = this.findModelIndex(modelId);
       if (index !== -1) {
         this.models.delete(index, 1);
@@ -170,6 +174,7 @@ export class ProjectStore {
    * @param changes - Model properties to update.
    */
   updateModel(modelId: string, changes: Partial<Pick<Model, 'name'>>) {
+    // Model-name changes arrive per keystroke; let Yjs group the edit.
     this.doc.transact(() => {
       const model = this.findModel(modelId);
       if (!model) return;
@@ -184,7 +189,7 @@ export class ProjectStore {
    * @param field - Field data to add.
    */
   addField(modelId: string, field: Field) {
-    this.doc.transact(() => {
+    this.transactUndoable(() => {
       const model = this.findModel(modelId);
       const fields = model?.get('fields') as
         Y.Array<Y.Map<unknown>> | undefined;
@@ -200,7 +205,22 @@ export class ProjectStore {
    * @param changes - Field properties to update.
    */
   updateField(modelId: string, fieldId: string, changes: Partial<Field>) {
-    this.doc.transact(() => {
+    const changeKeys = Object.keys(changes);
+    const fields = this.findModel(modelId)?.get('fields') as
+      Y.Array<Y.Map<unknown>> | undefined;
+    const fieldType = fields
+      ?.toArray()
+      .find((field) => field.get('id') === fieldId)
+      ?.get('type');
+    // Text fields persist per keystroke; other field changes are discrete.
+    const isTextEdit =
+      (changeKeys.length === 1 && changeKeys[0] === 'name') ||
+      (changeKeys.length === 1 &&
+        changeKeys[0] === 'defaultValue' &&
+        (fieldType === 'string' ||
+          fieldType === 'date' ||
+          fieldType === 'enum'));
+    const update = () => {
       const model = this.findModel(modelId);
       const fields = model?.get('fields') as
         Y.Array<Y.Map<unknown>> | undefined;
@@ -229,7 +249,10 @@ export class ProjectStore {
         }
         break;
       }
-    });
+    };
+
+    if (isTextEdit) this.doc.transact(update);
+    else this.transactUndoable(update);
   }
 
   /**
@@ -239,7 +262,7 @@ export class ProjectStore {
    * @param fieldId - Id of the field to remove.
    */
   removeField(modelId: string, fieldId: string) {
-    this.doc.transact(() => {
+    this.transactUndoable(() => {
       const model = this.findModel(modelId);
       const fields = model?.get('fields') as
         Y.Array<Y.Map<unknown>> | undefined;
@@ -259,7 +282,7 @@ export class ProjectStore {
    * @param relation - Relation data to add.
    */
   addRelation(relation: Relation) {
-    this.doc.transact(() => {
+    this.transactUndoable(() => {
       this.relations.push([this.relationToMap(relation)]);
     });
   }
@@ -271,7 +294,7 @@ export class ProjectStore {
    * @param kind - New relation cardinality.
    */
   updateRelation(relationId: string, kind: RelationKind) {
-    this.doc.transact(() => {
+    this.transactUndoable(() => {
       for (let index = 0; index < this.relations.length; index += 1) {
         const relation = this.relations.get(index);
         if (relation?.get('id') === relationId) {
@@ -288,7 +311,7 @@ export class ProjectStore {
    * @param relationId - Id of the relation to remove.
    */
   deleteRelation(relationId: string) {
-    this.doc.transact(() => {
+    this.transactUndoable(() => {
       for (let index = 0; index < this.relations.length; index += 1) {
         if (this.relations.get(index)?.get('id') === relationId) {
           this.relations.delete(index, 1);
@@ -313,7 +336,15 @@ export class ProjectStore {
         }
       }
     });
+  }
+
+  private transactUndoable(action: () => void) {
     this.undoManager.stopCapturing();
+    try {
+      this.doc.transact(action);
+    } finally {
+      this.undoManager.stopCapturing();
+    }
   }
 
   private emit = () => {
@@ -458,3 +489,8 @@ export class ProjectStore {
     };
   }
 }
+
+// test(canvas): update tests to use queryByDisplayValue for model names
+// fix(canvas): implement undo boundaries aruond discrete store mutations
+// feat(projectStore): implement undo/redo functionality and improve transaction handling
+// fix(model-block): change model name display to use input value instead of span
