@@ -28,6 +28,11 @@ export type ModelField = {
   required: boolean;
   unique: boolean;
   defaultValue: string;
+  validation?: {
+    min?: number;
+    max?: number;
+    regex?: string;
+  };
 };
 
 /**
@@ -40,6 +45,7 @@ export type ModelField = {
 export type ModelNodeData = {
   label: string;
   fields: ModelField[];
+  softDelete?: boolean;
   validationIssues?: string[];
 };
 
@@ -106,6 +112,23 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
     );
   }
 
+  function updateValidation(
+    fieldId: string,
+    key: 'min' | 'max' | 'regex',
+    value: number | string | undefined,
+  ) {
+    updateFields((currentFields) =>
+      currentFields.map((field) =>
+        field.id === fieldId
+          ? {
+              ...field,
+              validation: { ...field.validation, [key]: value },
+            }
+          : field,
+      ),
+    );
+  }
+
   return (
     <div
       style={{
@@ -131,7 +154,42 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
             color: '#0f172a',
           }}
         >
-          {data.label}
+          <input
+            className="nodrag"
+            aria-label="Model name"
+            value={data.label}
+            onChange={(event) =>
+              updateNodeData(id, { label: event.target.value })
+            }
+            style={{
+              width: '100%',
+              padding: 0,
+              border: 0,
+              background: 'transparent',
+              color: 'inherit',
+              font: 'inherit',
+            }}
+          />
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '12px',
+              fontWeight: 400,
+            }}
+          >
+            <input
+              className="nodrag"
+              type="checkbox"
+              aria-label="Soft delete"
+              checked={data.softDelete ?? false}
+              onChange={(event) =>
+                updateNodeData(id, { softDelete: event.target.checked })
+              }
+            />
+            Soft delete
+          </label>
         </div>
 
         {hasValidationIssues && (
@@ -264,6 +322,113 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                       Unique
                     </label>
                   </div>
+
+                  {(field.type === 'string' || field.type === 'number') && (
+                    <fieldset
+                      style={{
+                        display: 'grid',
+                        gap: '8px',
+                        border: '1px solid #e2e8f0',
+                        padding: '8px',
+                      }}
+                    >
+                      <legend>Validation</legend>
+                      <label
+                        style={{
+                          display: 'grid',
+                          gap: '4px',
+                          fontSize: '12px',
+                        }}
+                      >
+                        <span>
+                          {field.type === 'string'
+                            ? 'Minimum length'
+                            : 'Minimum value'}
+                        </span>
+                        <input
+                          className="nodrag"
+                          type="number"
+                          aria-label={
+                            field.type === 'string'
+                              ? 'Minimum length'
+                              : 'Minimum value'
+                          }
+                          min={field.type === 'string' ? 0 : undefined}
+                          step={field.type === 'string' ? 1 : 'any'}
+                          value={field.validation?.min ?? ''}
+                          onChange={(event) =>
+                            updateValidation(
+                              field.id,
+                              'min',
+                              event.target.value === ''
+                                ? undefined
+                                : Number(event.target.value),
+                            )
+                          }
+                          style={{ padding: '6px 8px' }}
+                        />
+                      </label>
+                      <label
+                        style={{
+                          display: 'grid',
+                          gap: '4px',
+                          fontSize: '12px',
+                        }}
+                      >
+                        <span>
+                          {field.type === 'string'
+                            ? 'Maximum length'
+                            : 'Maximum value'}
+                        </span>
+                        <input
+                          className="nodrag"
+                          type="number"
+                          aria-label={
+                            field.type === 'string'
+                              ? 'Maximum length'
+                              : 'Maximum value'
+                          }
+                          min={field.type === 'string' ? 0 : undefined}
+                          step={field.type === 'string' ? 1 : 'any'}
+                          value={field.validation?.max ?? ''}
+                          onChange={(event) =>
+                            updateValidation(
+                              field.id,
+                              'max',
+                              event.target.value === ''
+                                ? undefined
+                                : Number(event.target.value),
+                            )
+                          }
+                          style={{ padding: '6px 8px' }}
+                        />
+                      </label>
+                      {field.type === 'string' && (
+                        <label
+                          style={{
+                            display: 'grid',
+                            gap: '4px',
+                            fontSize: '12px',
+                          }}
+                        >
+                          <span>Regular expression</span>
+                          <input
+                            className="nodrag"
+                            aria-label="Regular expression"
+                            value={field.validation?.regex ?? ''}
+                            onChange={(event) =>
+                              updateValidation(
+                                field.id,
+                                'regex',
+                                event.target.value || undefined,
+                              )
+                            }
+                            style={{ padding: '6px 8px' }}
+                          />
+                        </label>
+                      )}
+                    </fieldset>
+                  )}
 
                   <button
                     className="nodrag"

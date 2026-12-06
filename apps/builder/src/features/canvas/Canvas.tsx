@@ -11,12 +11,12 @@ import {
   type XYPosition,
   type Connection,
 } from '@xyflow/react';
+import { useEffect, useState } from 'react';
 import '@xyflow/react/dist/style.css';
-import { useEffect } from 'react';
 import { generate } from '@brume/generator';
 import { ModelBlock, type ModelNode } from '../model-block/ModelBlock';
 import { BLOCK_DRAG_TYPE, BlockPalette } from './BlockPalette';
-import { createModelNode } from './nodeFactory';
+import { arrangeModelNodes, createModelNode } from './nodeFactory';
 import { createCanvasProject } from './canvasProject';
 import {
   createRelationEdge,
@@ -39,7 +39,12 @@ function sameMessages(first: string[] | undefined, second: string[]) {
 function CanvasContent() {
   const [nodes, setNodes, onNodesChange] = useNodesState<ModelNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<RelationEdgeModel>([]);
-  const { screenToFlowPosition } = useReactFlow<ModelNode>();
+  const [modelSearch, setModelSearch] = useState('');
+  const { screenToFlowPosition, fitView } = useReactFlow<ModelNode>();
+  const query = modelSearch.trim().toLowerCase();
+  const searchResults = query
+    ? nodes.filter((node) => node.data.label.toLowerCase().includes(query))
+    : [];
 
   useEffect(() => {
     let cancelled = false;
@@ -130,6 +135,14 @@ function CanvasContent() {
     });
   }
 
+  function handleArrangeModels() {
+    setNodes((currentNodes) => arrangeModelNodes(currentNodes));
+  }
+
+  function focusModel(node: ModelNode) {
+    void fitView({ nodes: [node], padding: 0.3, duration: 250 });
+  }
+
   function handleDrop(event: React.DragEvent<HTMLDivElement>) {
     event.preventDefault();
     if (event.dataTransfer.getData(BLOCK_DRAG_TYPE) !== 'model') {
@@ -159,6 +172,70 @@ function CanvasContent() {
         <Controls />
         <Panel position="top-left">
           <BlockPalette onCreateBlock={handleCreateBlock} />
+        </Panel>
+        <Panel position="top-right">
+          <div
+            style={{
+              display: 'grid',
+              gap: '8px',
+              minWidth: '220px',
+              padding: '10px',
+              border: '1px solid #cbd5e1',
+              borderRadius: '8px',
+              background: '#ffffff',
+              boxShadow: '0 6px 18px rgba(15, 23, 42, 0.08)',
+            }}
+          >
+            <label style={{ display: 'grid', gap: '4px', fontSize: '12px' }}>
+              <span>Search models</span>
+              <input
+                className="nodrag nopan"
+                type="search"
+                aria-label="Search models"
+                placeholder="Model name"
+                value={modelSearch}
+                onChange={(event) => setModelSearch(event.target.value)}
+              />
+            </label>
+            {query && (
+              <div aria-live="polite">
+                {searchResults.length === 0 ? (
+                  <p>No models found</p>
+                ) : (
+                  <ul
+                    style={{
+                      display: 'grid',
+                      gap: '4px',
+                      maxHeight: '160px',
+                      margin: 0,
+                      padding: 0,
+                      overflowY: 'auto',
+                      listStyle: 'none',
+                    }}
+                  >
+                    {searchResults.map((node) => (
+                      <li key={node.id}>
+                        <button
+                          className="nodrag nopan"
+                          type="button"
+                          onClick={() => focusModel(node)}
+                        >
+                          {node.data.label}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+            <button
+              className="nodrag nopan"
+              type="button"
+              onClick={handleArrangeModels}
+            >
+              Arrange models
+            </button>
+          </div>
         </Panel>
       </ReactFlow>
     </div>
