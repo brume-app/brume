@@ -11,7 +11,7 @@ pnpm install
 pnpm --filter @brume/builder dev
 ```
 
-Open <http://localhost:5173>. The canvas starts empty. Use the **Model** palette button to add a model, or drag it onto the canvas to choose its position.
+Open <http://localhost:5173>. The canvas starts empty. Use the **Model** palette button to add a model, or drag it onto the canvas to choose its position. This demo is ready when the page loads at that address, model blocks can be added and connected, and the existing canvas interactions work locally.
 
 ## Canvas interactions
 
