@@ -17,7 +17,7 @@ describe('Canvas', () => {
     await user.click(screen.getByRole('button', { name: 'Model' }));
 
     expect(screen.getByText('New model')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('id')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('name')).toBeInTheDocument();
   });
 
   it('adds a model block when dropping it from the palette', () => {

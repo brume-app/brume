@@ -46,7 +46,9 @@ describe('ModelBlock', () => {
   it('highlights a model with validation errors', () => {
     const { container } = renderModelBlock([], ['Duplicate model name']);
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Duplicate model name');
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Duplicate model name',
+    );
     expect(container.firstElementChild).toHaveStyle({
       border: '2px solid #dc2626',
     });
