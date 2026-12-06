@@ -327,8 +327,7 @@ export class ProjectStore {
    * @param layout - Positions keyed by model id.
    */
   updateLayouts(layout: Record<string, Position>) {
-    this.undoManager.stopCapturing();
-    this.doc.transact(() => {
+    this.transactUndoable(() => {
       for (const [modelId, position] of Object.entries(layout)) {
         const current = this.layout.get(modelId);
         if (current?.x !== position.x || current?.y !== position.y) {
