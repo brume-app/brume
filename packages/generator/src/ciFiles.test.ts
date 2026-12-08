@@ -46,14 +46,14 @@ function job(name: string): Job {
   return found;
 }
 
-/** The Node versions of the `FROM node:` lines of the generated Dockerfile. */
-function dockerfileNodeVersions(): string[] {
+/** The images of the `FROM` lines of the generated Dockerfile, without flags or stage names. */
+function dockerfileImages(): string[] {
   const file = dockerFiles().find((f) => f.path === 'Dockerfile');
   if (!file) {
     throw new Error('No generated file at Dockerfile');
   }
-  return [...file.content.matchAll(/^FROM node:([^\s-]+)/gm)].map(
-    ([, version = '']) => version,
+  return [...file.content.matchAll(/^\s*FROM\s+(?:--\S+\s+)*(\S+)/gim)].map(
+    ([, image = '']) => image,
   );
 }
 
@@ -114,11 +114,18 @@ describe('ciFiles', () => {
       step.uses?.startsWith('actions/setup-node@'),
     );
 
-    const versions = dockerfileNodeVersions();
+    const images = dockerfileImages();
 
-    expect(versions.length).toBeGreaterThan(0);
-    for (const version of versions) {
-      expect(setupNode?.with).toEqual({ 'node-version': version });
+    expect(
+      setupNode,
+      'No actions/setup-node step in the build job',
+    ).toBeDefined();
+    expect(images.length).toBeGreaterThan(0);
+    for (const image of images) {
+      expect(image).toMatch(/node:[^\s-]+/);
+      expect(setupNode?.with).toEqual({
+        'node-version': /node:([^\s-]+)/.exec(image)?.[1],
+      });
     }
     expect(commands('build')).toEqual([
       'npm install',
