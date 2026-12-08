@@ -54,7 +54,17 @@ describe('validate', () => {
 
     const issues = validateFromEntry(project);
 
-    expect(issues).not.toEqual([]);
+    expect(issues).toEqual([
+      {
+        path: ['models', 3, 'name'],
+        message: 'This model is named "User", like the model User',
+      },
+      {
+        path: ['models', 3, 'name'],
+        message:
+          'Prisma would name the primary key of this model "User_pkey", like the primary key of the model User',
+      },
+    ]);
     expect(await generate(project)).toEqual({ ok: false, issues });
   });
 
