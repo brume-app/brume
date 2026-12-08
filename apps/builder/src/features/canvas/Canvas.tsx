@@ -22,7 +22,7 @@ import { projectSchema } from '@brume/shared';
 import { mapValidationIssuesToCanvas } from './validationIssues';
 import { ModelBlock, type ModelNode } from '../model-block/ModelBlock';
 import { BLOCK_DRAG_TYPE, BlockPalette } from './BlockPalette';
-import { createModelNode } from './nodeFactory';
+import { createModelNode, deriveModelNodes } from './nodeFactory';
 import {
   createRelationEdge,
   RelationEdge,
@@ -61,13 +61,7 @@ function CanvasContent() {
   const project = useProjectSnapshot(store);
   const { screenToFlowPosition } = useReactFlow<ModelNode>();
   const projectNodes = useMemo<ModelNode[]>(
-    () =>
-      project.models.map((model) => ({
-        id: model.id,
-        type: 'model',
-        position: project.layout[model.id] ?? { x: 80, y: 80 },
-        data: { model },
-      })),
+    () => deriveModelNodes(project),
     [project],
   );
   const projectEdges = useMemo<RelationEdgeModel[]>(
