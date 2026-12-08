@@ -42,7 +42,7 @@ The API tests send real HTTP requests to the app and run against PostgreSQL, lik
 pnpm test apps/api
 ```
 
-The tests only delete the projects they create, so they can run against your local database without losing your data. In CI, the `checks` job starts its own PostgreSQL and applies the migrations before running them.
+The tests only delete the projects they create, so they can run against your local database without losing your data. The history test of the exports also creates empty databases named `brume_history_*`, and drops them at the end. In CI, the `checks` job starts its own PostgreSQL and applies the migrations before running them.
 
 ## Database scripts
 
@@ -70,6 +70,26 @@ The tests only delete the projects they create, so they can run against your loc
 4. Commit the schema and the new folder in `prisma/migrations` together.
 
 Never edit a migration once it is merged: add a new one instead.
+
+## Migrations of exported projects
+
+Exported projects ship versioned migrations ([ADR-013](../../docs/adr/013-exported-database-migrations.md)). The API computes them in `src/exports`, around the generator, which stays a pure library ([ADR-012](../../docs/adr/012-generator-runtime.md)).
+
+- **Storage.** `ProjectExport` keeps the last export of each project: its document and the Prisma schema the generator wrote for it. `ExportMigration` keeps every migration shipped. It is append-only: a shipped migration is never changed or removed, because `migrate deploy` skips a migration it has already applied.
+- **Computing.** `ExportsService.record` generates the schema of the saved project, then runs `prisma migrate diff` from the last exported schema, or from an empty database the first time. This needs no database. With no schema change, it adds no migration. When the generator refuses the project, it answers 422 with the issues and records nothing.
+- **One transaction per migration.** Prisma's own `BEGIN` and `COMMIT` are removed first, since a nested `COMMIT` would end the transaction early. New values of an existing enum go first, in their own migration: PostgreSQL refuses to use a value in the transaction that adds it (`unsafe use of new value`).
+- **Names** are `YYYYMMDDHHMMSS_init`, `_add_enum_values` or `_update`, in UTC, each one at least a second after the last one, so `migrate deploy` applies them in order.
+- **Two exports of the same project** run one after the other: the second waits for a lock on the project, then diffs from the first one.
+
+`history.test.ts` exports several versions of the sample projects, applies the whole history to an empty database, and checks with `migrate diff --exit-code` that the database matches the last schema.
+
+Measured on Prisma 7.10.1:
+
+| Fact                                                                                                                                          | What the API does                                                                              |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `migrate diff` prints the SQL only when `prisma.config.ts` has a `datasource`, even without a URL. Without one, it prints nothing and exits 0 | Its temporary config has `datasource: {}`, and an empty output is an error, not "no change"    |
+| A removed enum value comes in Prisma's own `BEGIN` and `COMMIT`                                                                               | They are removed before the migration is wrapped in one transaction                            |
+| Any type changed to `string` is changed in place, except `enum`. Every other type change drops the column and adds it again                   | The data of that column is lost: #194 lists the change, and #232 fills a required column again |
 
 ## Configuration
 

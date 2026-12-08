@@ -10,9 +10,36 @@ datasource db {
 }
 
 model Project {
+  id         String            @id @default(uuid(7)) @db.Uuid
+  name       String
+  document   Json
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+  lastExport ProjectExport?
+  migrations ExportMigration[]
+}
+
+/// The last export of a project: the next export computes its migration from it (ADR-013).
+model ProjectExport {
+  projectId  String   @id @db.Uuid
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// The project document, as exported.
+  document   Json
+  /// The Prisma schema the generator wrote for it.
+  schema     String
+  exportedAt DateTime @updatedAt
+}
+
+/// A migration shipped with an export. The history is append-only: a shipped migration is never changed or removed (ADR-013).
+model ExportMigration {
   id        String   @id @default(uuid(7)) @db.Uuid
+  projectId String   @db.Uuid
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// Folder name in `prisma/migrations`. Names sort in creation order.
   name      String
-  document  Json
+  /// Content of its `migration.sql`.
+  sql       String
   createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+
+  @@unique([projectId, name])
 }

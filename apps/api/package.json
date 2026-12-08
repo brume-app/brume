@@ -8,6 +8,7 @@
     "dev:build": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
     "dev:start": "node --env-file-if-exists=../../.env --watch dist/main.js",
     "dev:shared": "pnpm --filter @brume/shared dev",
+    "dev:generator": "pnpm --filter @brume/generator dev",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
     "db:generate": "prisma generate",
@@ -16,12 +17,14 @@
     "postinstall": "prisma generate"
   },
   "dependencies": {
+    "@brume/generator": "workspace:*",
     "@brume/shared": "workspace:*",
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-express": "^12.6.3",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "prisma": "7.10.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
   },
@@ -29,7 +32,6 @@
     "@nestjs/testing": "^12.6.3",
     "@types/node": "^26.6.11",
     "@types/supertest": "^7.2.1",
-    "prisma": "7.10.1",
     "supertest": "^7.3.2"
   }
 }
