@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { ciFiles } from './ciFiles';
-import { NODE_VERSION } from './dockerFiles';
+import { dockerFiles } from './dockerFiles';
 
 interface Step {
   uses?: string;
@@ -44,6 +44,17 @@ function job(name: string): Job {
     throw new Error(`No job ${name} in the generated workflow`);
   }
   return found;
+}
+
+/** The Node versions of the `FROM node:` lines of the generated Dockerfile. */
+function dockerfileNodeVersions(): string[] {
+  const file = dockerFiles().find((f) => f.path === 'Dockerfile');
+  if (!file) {
+    throw new Error('No generated file at Dockerfile');
+  }
+  return [...file.content.matchAll(/^FROM node:([^\s-]+)/gm)].map(
+    ([, version = '']) => version,
+  );
 }
 
 /** The commands of a job, in order. */
@@ -103,7 +114,12 @@ describe('ciFiles', () => {
       step.uses?.startsWith('actions/setup-node@'),
     );
 
-    expect(setupNode?.with).toEqual({ 'node-version': NODE_VERSION });
+    const versions = dockerfileNodeVersions();
+
+    expect(versions.length).toBeGreaterThan(0);
+    for (const version of versions) {
+      expect(setupNode?.with).toEqual({ 'node-version': version });
+    }
     expect(commands('build')).toEqual([
       'npm install',
       'npx prisma generate',
