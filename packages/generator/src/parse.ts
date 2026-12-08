@@ -1,5 +1,5 @@
 import type { Field, Project, Relation, RelationKind } from '@brume/shared';
-import { enumName, PRIMARY_KEY_NAME, relationNames } from './naming';
+import { enumName, PRIMARY_KEY_NAME, relationNames } from './naming.js';
 
 /**
  * The internal representation the generator works on.

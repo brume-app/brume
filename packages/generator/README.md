@@ -44,6 +44,7 @@ The package exports `generate`, `validate` and these types from `@brume/generato
 - **The project must already match `projectSchema`.** The canvas and the API check the shape of each item; the generator checks what the schema cannot: how items fit together.
 - **The output is deterministic.** The same project always gives the same files, byte for byte, sorted by path.
 - **It runs in Node and in the browser** ([ADR-012](../../docs/adr/012-generator-runtime.md)). After each change, the canvas checks the project with `projectSchema`, then `validate`, to show the issues on the blocks (#44), and loads `generate` only for the preview of the generated API (#51). `apps/api` checks the saved project again when it exports, and has the final say. Only the tests use Node APIs.
+- **Node runs the built package.** Vitest and the Vite dev server read the sources, through the `development` condition of `exports`. `apps/api` runs compiled code with Node, so it gets `dist`, built by `pnpm --filter @brume/generator build` like `@brume/shared`. Node needs the extension of every relative import (`from './parse.js'`), and `pnpm typecheck` fails when one is missing.
 
 ## Pipeline
 

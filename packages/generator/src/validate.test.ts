@@ -1,7 +1,7 @@
 import type { Field, Model, Project, Relation } from '@brume/shared';
 import { blogProject, shopProject } from '@brume/shared/fixtures';
 import { describe, expect, it } from 'vitest';
-import { validate } from './validate';
+import { validate } from './validate.js';
 
 /** A copy of a sample project, modified by `change`. */
 function variant(project: Project, change: (copy: Project) => void): Project {

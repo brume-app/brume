@@ -1,7 +1,7 @@
 import type { Project } from '@brume/shared';
 import { blogProject, shopProject } from '@brume/shared/fixtures';
 import { describe, expect, it } from 'vitest';
-import { parse, type ParsedModel } from './parse';
+import { parse, type ParsedModel } from './parse.js';
 
 /**
  * Describes the relations of each model as short strings, with model names

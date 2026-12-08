@@ -1,10 +1,14 @@
 import type { Project } from '@brume/shared';
-import { generateFiles } from './generateFiles';
-import { parse } from './parse';
-import type { GenerateResult } from './types';
-import { validate } from './validate';
+import { generateFiles } from './generateFiles.js';
+import { parse } from './parse.js';
+import type { GenerateResult } from './types.js';
+import { validate } from './validate.js';
 
-export type { GeneratedFile, GenerateResult, GenerationIssue } from './types';
+export type {
+  GeneratedFile,
+  GenerateResult,
+  GenerationIssue,
+} from './types.js';
 export { validate };
 
 /**

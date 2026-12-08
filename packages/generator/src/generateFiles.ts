@@ -1,9 +1,9 @@
-import { dockerFiles } from './dockerFiles';
-import type { ProjectModel } from './parse';
-import { PRISMA_CONFIG } from './prismaConfig';
-import { prismaSchema } from './prismaSchema';
-import { serverFiles } from './serverFiles';
-import type { GeneratedFile } from './types';
+import { dockerFiles } from './dockerFiles.js';
+import type { ProjectModel } from './parse.js';
+import { PRISMA_CONFIG } from './prismaConfig.js';
+import { prismaSchema } from './prismaSchema.js';
+import { serverFiles } from './serverFiles.js';
+import type { GeneratedFile } from './types.js';
 
 /**
  * Generates the files of the backend from the internal model.

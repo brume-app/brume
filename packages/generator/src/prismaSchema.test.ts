@@ -1,7 +1,7 @@
 import type { Field, Project, RelationKind } from '@brume/shared';
 import { describe, expect, it } from 'vitest';
-import { parse } from './parse';
-import { prismaSchema } from './prismaSchema';
+import { parse } from './parse.js';
+import { prismaSchema } from './prismaSchema.js';
 
 /** The schema of a project with one model `Item` holding `fields`. */
 function schemaWith(fields: Field[]): string {

@@ -4,8 +4,8 @@ import {
   type Project,
   type RelationKind,
 } from '@brume/shared';
-import { enumName, PRIMARY_KEY_NAME, relationNames } from './naming';
-import type { GenerationIssue } from './types';
+import { enumName, PRIMARY_KEY_NAME, relationNames } from './naming.js';
+import type { GenerationIssue } from './types.js';
 
 /**
  * Model and enum names that Prisma rejects.
