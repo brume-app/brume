@@ -52,9 +52,7 @@ describe('deriveModelNodes', () => {
       relations: [],
       layout: {},
     }).map((node, index) =>
-      index === 0
-        ? { ...node, measured: { width: 260, height: 460 } }
-        : node,
+      index === 0 ? { ...node, measured: { width: 260, height: 460 } } : node,
     );
     const arranged = arrangeModelNodes(nodes);
 
