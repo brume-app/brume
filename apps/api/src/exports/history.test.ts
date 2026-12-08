@@ -183,7 +183,7 @@ describe('the migration history of an export', () => {
   });
 
   /**
-   * Exports every version in turn.
+   * Exports every version in turn, confirming the changes that lose data.
    *
    * @returns The history after each export, and the last schema.
    */
@@ -197,7 +197,10 @@ describe('the migration history of an export', () => {
       if (index > 0) {
         await prisma.project.update({ where: { id }, data: { document } });
       }
-      histories.push(await exports.record(id, values));
+      // Like the builder: read the changes, then confirm the ones that lose data.
+      const { dataLoss } = await exports.changes(id);
+      const confirmed = dataLoss.map((change) => change.id);
+      histories.push(await exports.record(id, { values, confirmed }));
     }
     const { schema } = await prisma.projectExport.findUniqueOrThrow({
       where: { projectId: id },
