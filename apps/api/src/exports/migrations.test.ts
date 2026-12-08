@@ -2,6 +2,7 @@ import type { Project } from '@brume/shared';
 import { blogProject, shopProject } from '@brume/shared/fixtures';
 import { describe, expect, it } from 'vitest';
 import {
+  ExportRefusedError,
   type ExportSnapshot,
   nameMigrations,
   planExport,
@@ -164,6 +165,112 @@ describe('planExport', () => {
       expect(sql.match(/^BEGIN;$/gm)).toHaveLength(1);
       expect(sql.match(/^COMMIT;$/gm)).toHaveLength(1);
       expect(sql).toMatch(/\nCOMMIT;\n$/);
+    },
+    PRISMA_TIMEOUT_MS,
+  );
+
+  it(
+    'renames a model, a field and an enum instead of dropping them',
+    async () => {
+      const previous = await exportedOnce(shopProject);
+      const project = changed(shopProject, (copy) => {
+        const user = modelOf(copy, 'user');
+        user.name = 'Customer';
+        user.fields[1].name = 'kind';
+        modelOf(copy, 'product').fields[0].name = 'title';
+      });
+
+      const { migrations } = await planExport(previous, project);
+
+      expect(migrations.map(({ label }) => label)).toEqual(['update']);
+      const sql = migrations[0].sql;
+      expect(sql).not.toMatch(/DROP|ADD COLUMN|CREATE TABLE/);
+      expect(statements(sql)).toEqual(
+        expect.arrayContaining([
+          'ALTER TABLE "User" RENAME TO "Customer";',
+          'ALTER TYPE "UserRole" RENAME TO "CustomerKind";',
+          'ALTER TABLE "Customer" RENAME COLUMN "role" TO "kind";',
+          'ALTER TABLE "Profile" RENAME COLUMN "userId" TO "customerId";',
+          'ALTER TABLE "Product" RENAME COLUMN "name" TO "title";',
+        ]),
+      );
+    },
+    PRISMA_TIMEOUT_MS,
+  );
+
+  it(
+    'adds a new required field as optional, fills it, then makes it required',
+    async () => {
+      const previous = await exportedOnce(blogProject);
+      const project = changed(blogProject, (copy) => {
+        modelOf(copy, 'user').fields.push({
+          id: 'user-nickname',
+          name: 'nickname',
+          type: 'string',
+          required: true,
+          unique: false,
+        });
+      });
+
+      const { migrations } = await planExport(previous, project, {
+        'user-nickname': "O'Brien",
+      });
+
+      expect(statements(migrations[0].sql)).toEqual([
+        'ALTER TABLE "User" ADD COLUMN     "nickname" TEXT;',
+        `UPDATE "User" SET "nickname" = 'O''Brien' WHERE "nickname" IS NULL;`,
+        'ALTER TABLE "User" ALTER COLUMN "nickname" SET NOT NULL;',
+      ]);
+    },
+    PRISMA_TIMEOUT_MS,
+  );
+
+  it(
+    'fills an enum field that becomes required with a value of its type',
+    async () => {
+      const optionalRole = changed(shopProject, (copy) => {
+        modelOf(copy, 'user').fields[1].required = false;
+      });
+      const previous = await exportedOnce(optionalRole);
+
+      const { migrations } = await planExport(previous, shopProject, {
+        'user-role': 'ADMIN',
+      });
+
+      expect(statements(migrations[0].sql)).toEqual([
+        `UPDATE "User" SET "role" = 'ADMIN'::"UserRole" WHERE "role" IS NULL;`,
+        'ALTER TABLE "User" ALTER COLUMN "role" SET NOT NULL;',
+      ]);
+    },
+    PRISMA_TIMEOUT_MS,
+  );
+
+  it(
+    'refuses an export that misses a value for the existing rows',
+    async () => {
+      const previous = await exportedOnce(blogProject);
+      const project = changed(blogProject, (copy) => {
+        modelOf(copy, 'user').fields.push({
+          id: 'user-nickname',
+          name: 'nickname',
+          type: 'string',
+          required: true,
+          unique: false,
+        });
+      });
+
+      const plan = planExport(previous, project);
+
+      await expect(plan).rejects.toBeInstanceOf(ExportRefusedError);
+      await expect(plan).rejects.toMatchObject({
+        issues: [
+          {
+            path: ['models', 0, 'fields', 2],
+            message:
+              'The existing rows need a value for this new required field',
+          },
+        ],
+      });
     },
     PRISMA_TIMEOUT_MS,
   );

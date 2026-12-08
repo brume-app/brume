@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
+  ExportRefusedError,
   nameMigrations,
   planExport,
   ProjectIssuesError,
@@ -32,13 +33,19 @@ export class ExportsService {
    * Two exports of the same project run one after the other: the second one
    * waits for the lock on the project, then diffs from the first one.
    *
+   * @param values - The value of the existing rows for each field that needs
+   * one, by field id.
    * @returns Every migration of the project, oldest first: the
    * `prisma/migrations` folder of the export.
    * @throws NotFoundException when no project has this id.
    * @throws UnprocessableEntityException with the issues, when the generator
-   * refuses the project. Nothing is recorded.
+   * refuses the project, or when the migration cannot keep the existing rows.
+   * Nothing is recorded.
    */
-  async record(projectId: string) {
+  async record(
+    projectId: string,
+    values: Readonly<Record<string, unknown>> = {},
+  ) {
     return this.prisma.$transaction(
       async (tx) => {
         const locked = await tx.$queryRaw<{ id: string }[]>`
@@ -61,17 +68,22 @@ export class ExportsService {
           document: projectSchema.parse(project.lastExport.document),
           schema: project.lastExport.schema,
         };
-        const plan = await planExport(previous ?? undefined, document).catch(
-          (error: unknown) => {
-            if (!(error instanceof ProjectIssuesError)) throw error;
-            throw new UnprocessableEntityException({
-              statusCode: 422,
-              error: 'Unprocessable Entity',
-              message: 'The project cannot be generated',
-              issues: error.issues,
-            });
-          },
-        );
+        const plan = await planExport(
+          previous ?? undefined,
+          document,
+          values,
+        ).catch((error: unknown) => {
+          if (error instanceof ProjectIssuesError) {
+            throw unprocessable('The project cannot be generated', error);
+          }
+          if (error instanceof ExportRefusedError) {
+            throw unprocessable(
+              'The export cannot keep the existing rows',
+              error,
+            );
+          }
+          throw error;
+        });
 
         const names = nameMigrations(
           plan.migrations.map(({ label }) => label),
@@ -99,4 +111,16 @@ export class ExportsService {
       { timeout: EXPORT_TIMEOUT_MS },
     );
   }
+}
+
+function unprocessable(
+  message: string,
+  { issues }: ProjectIssuesError | ExportRefusedError,
+) {
+  return new UnprocessableEntityException({
+    statusCode: 422,
+    error: 'Unprocessable Entity',
+    message,
+    issues,
+  });
 }

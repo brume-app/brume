@@ -80,16 +80,21 @@ Exported projects ship versioned migrations ([ADR-013](../../docs/adr/013-export
 - **One transaction per migration.** Prisma's own `BEGIN` and `COMMIT` are removed first, since a nested `COMMIT` would end the transaction early. New values of an existing enum go first, in their own migration: PostgreSQL refuses to use a value in the transaction that adds it (`unsafe use of new value`).
 - **Names** are `YYYYMMDDHHMMSS_init`, `_add_enum_values` or `_update`, in UTC, each one at least a second after the last one, so `migrate deploy` applies them in order.
 - **Two exports of the same project** run one after the other: the second waits for a lock on the project, then diffs from the first one.
+- **Renames keep the data.** Prisma only sees names, so it would drop a renamed model, field or enum and add it again. The API matches items by id instead: `migrate diff` first drops the items the project no longer has, then `renameSql` renames every table, column, enum type, key and index Prisma derived from a renamed item, listed by `databaseObjects` from `@brume/generator`. When a rename changes which model sorts first in a many-to-many relation, the `A` and `B` columns of its join table swap, and their primary key and index are built again.
+- **Values for the existing rows.** A new required field without a default, a field that becomes required, or a required field whose type change creates the column again, needs a value for the rows already there: `record(projectId, values)` takes it by field id and checks it like a default value. The field is first added as optional, the rows where it is `NULL` get the value, then it becomes required. A missing or invalid value answers 422 with one issue on the field, and records nothing.
+- **Refused changes.** A new unique field on a model with rows must be optional, without a default: one value would fill every row and break the constraint. The export answers 422 instead.
 
-`history.test.ts` exports several versions of the sample projects, applies the whole history to an empty database, and checks with `migrate diff --exit-code` that the database matches the last schema.
+`history.test.ts` exports several versions of the sample projects, with renames, a join table whose columns swap and required fields that need values. It applies the whole history to an empty database and checks with `migrate diff --exit-code` that the database matches the last schema, then checks that the rows inserted halfway kept their data.
 
 Measured on Prisma 7.10.1:
 
-| Fact                                                                                                                                          | What the API does                                                                              |
-| --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `migrate diff` prints the SQL only when `prisma.config.ts` has a `datasource`, even without a URL. Without one, it prints nothing and exits 0 | Its temporary config has `datasource: {}`, and an empty output is an error, not "no change"    |
-| A removed enum value comes in Prisma's own `BEGIN` and `COMMIT`                                                                               | They are removed before the migration is wrapped in one transaction                            |
-| Any type changed to `string` is changed in place, except `enum`. Every other type change drops the column and adds it again                   | The data of that column is lost: #194 lists the change, and #232 fills a required column again |
+| Fact                                                                                                                                          | What the API does                                                                             |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `migrate diff` prints the SQL only when `prisma.config.ts` has a `datasource`, even without a URL. Without one, it prints nothing and exits 0 | Its temporary config has `datasource: {}`, and an empty output is an error, not "no change"   |
+| A removed enum value comes in Prisma's own `BEGIN` and `COMMIT`                                                                               | They are removed before the migration is wrapped in one transaction                           |
+| A new enum value used as a default in the transaction that adds it fails: `unsafe use of new value`                                           | New enum values go first, in their own migration                                              |
+| `ALTER INDEX` on the index of a primary or unique key renames the constraint too                                                              | Keys are renamed with `ALTER INDEX`, foreign keys with `RENAME CONSTRAINT`                    |
+| Any type changed to `string` is changed in place, except `enum`. Every other type change drops the column and adds it again                   | The data of that column is lost: #194 lists the change. A required column needs a value again |
 
 ## Configuration
 
