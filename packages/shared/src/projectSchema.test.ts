@@ -3,6 +3,7 @@ import { blogProject, shopProject } from './fixtures/index.js';
 import {
   fieldSchema,
   fieldTypeSchema,
+  modelSchema,
   projectLimits,
   projectSchema,
 } from './projectSchema.js';
@@ -35,6 +36,39 @@ describe('projectSchema', () => {
     expect(
       projectSchema.safeParse({ ...blogProject, nmae: 'Blog' }).success,
     ).toBe(false);
+  });
+
+  it.each([true, false])('accepts softDelete set to %s on a model', (value) => {
+    expect(
+      modelSchema.safeParse({
+        id: 'model-1',
+        name: 'User',
+        fields: [],
+        softDelete: value,
+      }).success,
+    ).toBe(true);
+  });
+
+  it('accepts a model without softDelete', () => {
+    expect(
+      modelSchema.safeParse({ id: 'model-1', name: 'User', fields: [] })
+        .success,
+    ).toBe(true);
+  });
+
+  it('rejects a non-boolean softDelete value', () => {
+    expect(
+      modelSchema.safeParse({
+        id: 'model-1',
+        name: 'User',
+        fields: [],
+        softDelete: 'true',
+      }).success,
+    ).toBe(false);
+  });
+
+  it('accepts version 1 projects without softDelete', () => {
+    expect(projectSchema.safeParse(blogProject).success).toBe(true);
   });
 
   const sizeCases: [string, number, (size: number) => object][] = [

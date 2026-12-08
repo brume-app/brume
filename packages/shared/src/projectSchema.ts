@@ -174,6 +174,7 @@ export const modelSchema = z.strictObject({
   id: idSchema,
   name: identifierSchema,
   fields: z.array(fieldSchema).max(projectLimits.fieldsPerModel),
+  softDelete: z.boolean().optional(),
 });
 
 /**
