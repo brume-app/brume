@@ -1,7 +1,12 @@
 import { blogProject } from '@brume/shared/fixtures';
 import { modelSchema } from '@brume/shared';
 import { describe, expect, it } from 'vitest';
-import { createModelNode, deriveModelNodes } from './nodeFactory';
+import {
+  arrangeModelNodes,
+  createModelNode,
+  deriveModelNodes,
+  nextModelPosition,
+} from './nodeFactory';
 import { ProjectStore } from './projectStore';
 
 describe('deriveModelNodes', () => {
@@ -33,5 +38,25 @@ describe('deriveModelNodes', () => {
       type: 'enum',
       enumValues: ['Draft', 'Published'],
     });
+  });
+
+  it('uses measured row heights for arrangement and subsequent models', () => {
+    const nodes = deriveModelNodes({
+      version: 1,
+      name: 'Canvas',
+      models: ['Alpha', 'Beta', 'Gamma', 'Delta'].map((name) => ({
+        id: name.toLowerCase(),
+        name,
+        fields: [],
+      })),
+      relations: [],
+      layout: {},
+    }).map((node, index) =>
+      index === 0 ? { ...node, measured: { width: 260, height: 460 } } : node,
+    );
+    const arranged = arrangeModelNodes(nodes);
+
+    expect(arranged[3].position).toEqual({ x: 80, y: 588 });
+    expect(nextModelPosition(nodes)).toEqual({ x: 440, y: 588 });
   });
 });

@@ -2,12 +2,17 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Canvas, shouldDeleteRelationIndependently } from './Canvas';
+import { arrangeModelNodes, deriveModelNodes } from './nodeFactory';
+
+function getModelNode() {
+  return screen.getByTestId(/^rf__node-/);
+}
 
 describe('Canvas', () => {
   it('starts with no model blocks', () => {
     render(<Canvas />);
 
-    expect(screen.queryByDisplayValue('NewModel')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Model name')).not.toBeInTheDocument();
   });
 
   it('adds a model block when activating the palette button', async () => {
@@ -16,7 +21,7 @@ describe('Canvas', () => {
 
     await user.click(screen.getByRole('button', { name: 'Model' }));
 
-    expect(screen.getByDisplayValue('NewModel')).toBeInTheDocument();
+    expect(screen.getByLabelText('Model name')).toHaveValue('NewModel');
     expect(screen.getByDisplayValue('id')).toBeInTheDocument();
   });
 
@@ -39,7 +44,7 @@ describe('Canvas', () => {
     render(<Canvas />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Model' }));
-    const node = screen.getByRole('group');
+    const node = getModelNode();
     fireEvent.click(node);
     expect(node).toHaveClass('selected');
     fireEvent.keyDown(document.body, { key: 'Backspace', code: 'Backspace' });
@@ -66,12 +71,34 @@ describe('Canvas', () => {
     expect(shouldDeleteRelationIndependently(relation, new Set())).toBe(true);
   });
 
+  it('searches model names and returns a matching result', async () => {
+    const user = userEvent.setup();
+    render(<Canvas />);
+
+    await user.click(screen.getByRole('button', { name: 'Model' }));
+    await user.click(screen.getByRole('button', { name: 'Model' }));
+
+    const names = screen.getAllByLabelText('Model name');
+    await user.clear(names[0]);
+    await user.type(names[0], 'User');
+    await user.clear(names[1]);
+    await user.type(names[1], 'Post');
+    await user.type(screen.getByLabelText('Search models'), 'user');
+
+    const userResult = screen.getByRole('button', { name: 'User' });
+    expect(userResult).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Post' }),
+    ).not.toBeInTheDocument();
+    await user.click(userResult);
+  });
+
   it('keeps keyboard-moved blocks in their project position after editing', async () => {
     const user = userEvent.setup();
     render(<Canvas />);
 
     await user.click(screen.getByRole('button', { name: 'Model' }));
-    const node = screen.getByRole('group');
+    const node = getModelNode();
     const originalTransform = node.style.transform;
 
     fireEvent.click(node);
@@ -111,7 +138,7 @@ describe('Canvas', () => {
     render(<Canvas />);
 
     await user.click(screen.getByRole('button', { name: 'Model' }));
-    const node = screen.getByRole('group');
+    const node = getModelNode();
     const originalTransform = node.style.transform;
 
     fireEvent.click(node);
@@ -128,6 +155,29 @@ describe('Canvas', () => {
     await waitFor(() => expect(node.style.transform).toBe(originalTransform));
   });
 
+  it('arranges model blocks alphabetically in a grid', () => {
+    const nodes = deriveModelNodes({
+      version: 1,
+      name: 'Canvas',
+      models: [
+        { id: 'zulu', name: 'Zulu', fields: [] },
+        { id: 'alpha', name: 'Alpha', fields: [] },
+      ],
+      relations: [],
+      layout: {},
+    });
+    const arranged = arrangeModelNodes(nodes);
+
+    expect(arranged.map((node) => node.data.model.name)).toEqual([
+      'Alpha',
+      'Zulu',
+    ]);
+    expect(arranged.map((node) => node.position)).toEqual([
+      { x: 80, y: 80 },
+      { x: 440, y: 80 },
+    ]);
+  });
+
   it('adds a model block when dropping it from the palette', () => {
     render(<Canvas />);
 
@@ -140,7 +190,8 @@ describe('Canvas', () => {
       },
     });
 
-    expect(screen.getAllByDisplayValue('NewModel')).toHaveLength(1);
+    expect(screen.getAllByLabelText('Model name')).toHaveLength(1);
+    expect(screen.getByLabelText('Model name')).toHaveValue('NewModel');
   });
 
   it('adds, edits and removes a field from a model block', async () => {
