@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
 import { ReactFlowProvider, type NodeProps } from '@xyflow/react';
 import { describe, expect, it } from 'vitest';
 import { ModelBlock, type ModelField, type ModelNode } from './ModelBlock';
@@ -145,5 +146,38 @@ describe('ModelBlock', () => {
 
     expect(container.querySelector('.react-flow__handle.source')).toBeTruthy();
     expect(container.querySelector('.react-flow__handle.target')).toBeTruthy();
+  });
+
+  it('keeps incomplete decimal validation values as drafts and commits on blur', async () => {
+    const user = userEvent.setup();
+    renderModelBlock([
+      {
+        id: 'field-1',
+        name: 'score',
+        type: 'number',
+        required: false,
+        unique: false,
+        defaultValue: '',
+      },
+    ]);
+    const minInput = screen.getByLabelText('Minimum value');
+    const maxInput = screen.getByLabelText('Maximum value');
+
+    // Type "2." - browser shows "2" but draft holds "2."
+    await user.type(minInput, '2.');
+    expect(minInput).toHaveValue(2);
+
+    // Complete to "2.5"
+    await user.type(minInput, '5');
+    expect(minInput).toHaveValue(2.5);
+
+    // Blur to commit min
+    fireEvent.blur(minInput);
+
+    // Same for max value: type "10."
+    await user.type(maxInput, '10.');
+    expect(maxInput).toHaveValue(10);
+    await user.type(maxInput, '0');
+    fireEvent.blur(maxInput);
   });
 });

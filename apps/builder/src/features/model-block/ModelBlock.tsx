@@ -1,5 +1,6 @@
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { useReactFlow } from '@xyflow/react';
+import { useState } from 'react';
 
 /** Supported field types for model fields. */
 export const FIELD_TYPES = [
@@ -87,6 +88,29 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
   const { updateNodeData } = useReactFlow<ModelNode>();
   const fields = data.fields;
   const hasValidationIssues = (data.validationIssues?.length ?? 0) > 0;
+  const [numberValidationDrafts, setNumberValidationDrafts] = useState<
+    Record<string, { min?: string; max?: string }>
+  >({});
+
+  function clearNumberValidationDraft(
+    fieldId: string,
+    key?: 'min' | 'max',
+  ) {
+    setNumberValidationDrafts((drafts) => {
+      const current = drafts[fieldId];
+      if (!current) return drafts;
+      if (!key) {
+        const { [fieldId]: _, ...rest } = drafts;
+        return rest;
+      }
+      const { [key]: _removed, ...remaining } = current;
+      if (Object.keys(remaining).length === 0) {
+        const { [fieldId]: __, ...rest } = drafts;
+        return rest;
+      }
+      return { ...drafts, [fieldId]: remaining };
+    });
+  }
 
   function updateFields(update: (currentFields: ModelField[]) => ModelField[]) {
     updateNodeData(id, (node) => ({
@@ -138,16 +162,37 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
     key: 'min' | 'max' | 'regex',
     value: number | string | undefined,
   ) {
-    updateFields((currentFields) =>
-      currentFields.map((field) =>
-        field.id === fieldId
-          ? {
-              ...field,
-              validation: { ...field.validation, [key]: value },
-            }
-          : field,
-      ),
-    );
+    if (key === 'min' || key === 'max') {
+      if (value !== undefined) {
+        clearNumberValidationDraft(fieldId, key);
+        updateFields((currentFields) =>
+          currentFields.map((field) =>
+            field.id === fieldId
+              ? {
+                  ...field,
+                  validation: { ...field.validation, [key]: value },
+                }
+              : field,
+          ),
+        );
+      } else {
+        setNumberValidationDrafts((drafts) => ({
+          ...drafts,
+          [fieldId]: { ...drafts[fieldId], [key]: undefined },
+        }));
+      }
+    } else {
+      updateFields((currentFields) =>
+        currentFields.map((field) =>
+          field.id === fieldId
+            ? {
+                ...field,
+                validation: { ...field.validation, [key]: value },
+              }
+            : field,
+        ),
+      );
+    }
   }
 
   return (
@@ -376,16 +421,46 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                           }
                           min={field.type === 'string' ? 0 : undefined}
                           step={field.type === 'string' ? 1 : 'any'}
-                          value={field.validation?.min ?? ''}
-                          onChange={(event) =>
-                            updateValidation(
-                              field.id,
-                              'min',
-                              event.target.value === ''
-                                ? undefined
-                                : Number(event.target.value),
-                            )
+                          value={
+                            field.type === 'number'
+                              ? numberValidationDrafts[field.id]?.min ??
+                                field.validation?.min ??
+                                ''
+                              : field.validation?.min ?? ''
                           }
+                          onChange={(event) => {
+                            if (field.type === 'number') {
+                              const value = event.target.value;
+                              setNumberValidationDrafts((drafts) => ({
+                                ...drafts,
+                                [field.id]: {
+                                  ...drafts[field.id],
+                                  min: value === '' ? undefined : value,
+                                },
+                              }));
+                            } else {
+                              updateValidation(
+                                field.id,
+                                'min',
+                                event.target.value === ''
+                                  ? undefined
+                                  : Number(event.target.value),
+                              );
+                            }
+                          }}
+                          onBlur={() => {
+                            if (field.type === 'number') {
+                              const value = numberValidationDrafts[field.id]?.min;
+                              if (value !== undefined && value !== '') {
+                                const parsed = Number(value);
+                                if (Number.isFinite(parsed)) {
+                                  updateValidation(field.id, 'min', parsed);
+                                } else {
+                                  clearNumberValidationDraft(field.id, 'min');
+                                }
+                              }
+                            }
+                          }}
                           style={{ padding: '6px 8px' }}
                         />
                       </label>
@@ -411,16 +486,46 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                           }
                           min={field.type === 'string' ? 0 : undefined}
                           step={field.type === 'string' ? 1 : 'any'}
-                          value={field.validation?.max ?? ''}
-                          onChange={(event) =>
-                            updateValidation(
-                              field.id,
-                              'max',
-                              event.target.value === ''
-                                ? undefined
-                                : Number(event.target.value),
-                            )
+                          value={
+                            field.type === 'number'
+                              ? numberValidationDrafts[field.id]?.max ??
+                                field.validation?.max ??
+                                ''
+                              : field.validation?.max ?? ''
                           }
+                          onChange={(event) => {
+                            if (field.type === 'number') {
+                              const value = event.target.value;
+                              setNumberValidationDrafts((drafts) => ({
+                                ...drafts,
+                                [field.id]: {
+                                  ...drafts[field.id],
+                                  max: value === '' ? undefined : value,
+                                },
+                              }));
+                            } else {
+                              updateValidation(
+                                field.id,
+                                'max',
+                                event.target.value === ''
+                                  ? undefined
+                                  : Number(event.target.value),
+                              );
+                            }
+                          }}
+                          onBlur={() => {
+                            if (field.type === 'number') {
+                              const value = numberValidationDrafts[field.id]?.max;
+                              if (value !== undefined && value !== '') {
+                                const parsed = Number(value);
+                                if (Number.isFinite(parsed)) {
+                                  updateValidation(field.id, 'max', parsed);
+                                } else {
+                                  clearNumberValidationDraft(field.id, 'max');
+                                }
+                              }
+                            }
+                          }}
                           style={{ padding: '6px 8px' }}
                         />
                       </label>
