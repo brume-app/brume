@@ -31,6 +31,7 @@ import {
   useProjectSnapshot,
   useProjectStore,
 } from './projectStoreContext';
+import { collectCanvasValidationIssues } from './validationIssues';
 
 const nodeTypes = { model: ModelBlock };
 const edgeTypes = { relation: RelationEdge };
@@ -50,15 +51,22 @@ function CanvasContent() {
   const store = useProjectStore();
   const project = useProjectSnapshot(store);
   const { screenToFlowPosition } = useReactFlow<ModelNode>();
+  const validationIssues = useMemo(
+    () => collectCanvasValidationIssues(project),
+    [project],
+  );
   const projectNodes = useMemo<ModelNode[]>(
     () =>
       project.models.map((model) => ({
         id: model.id,
         type: 'model',
         position: project.layout[model.id] ?? { x: 80, y: 80 },
-        data: { model },
+        data: {
+          model,
+          validationIssues: validationIssues.models.get(model.id) ?? [],
+        },
       })),
-    [project],
+    [project, validationIssues],
   );
   const projectEdges = useMemo<RelationEdgeModel[]>(
     () =>
@@ -73,9 +81,12 @@ function CanvasContent() {
           source: relation.from,
           target: relation.to,
           type: 'relation',
-          data: { kind: relation.kind },
+          data: {
+            kind: relation.kind,
+            validationIssues: validationIssues.relations.get(relation.id) ?? [],
+          },
         })),
-    [project],
+    [project, validationIssues],
   );
   const [nodes, setNodes] = useNodesState<ModelNode>(projectNodes);
   const [edges, setEdges] = useEdgesState<RelationEdgeModel>(projectEdges);

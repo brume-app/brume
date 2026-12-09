@@ -20,6 +20,21 @@ describe('Canvas', () => {
     expect(screen.getByDisplayValue('id')).toBeInTheDocument();
   });
 
+  it('shows generator validation errors on duplicate model names', async () => {
+    const user = userEvent.setup();
+    render(<Canvas />);
+
+    await user.click(screen.getByRole('button', { name: 'Model' }));
+    await user.click(screen.getByRole('button', { name: 'Model' }));
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole('status', { name: 'Model validation errors' })
+          .length,
+      ).toBeGreaterThan(0),
+    );
+  });
+
   it('deletes a selected model block with Backspace', async () => {
     render(<Canvas />);
 
