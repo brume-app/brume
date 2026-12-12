@@ -1,26 +1,30 @@
 import { useState, type SubmitEvent } from 'react';
 
+// Types for the values submitted in the sign-in form.
 export type SignInValues = {
   email: string;
   password: string;
 };
 
+// Types for the values submitted in the sign-up form.
 export type SignUpValues = {
   email: string;
   password: string;
   passwordConfirmation: string;
 };
 
+// Props for the sign-in screen component.
 type SignInScreenProps = {
   onSubmit: (values: SignInValues) => void;
 };
 
+// Props for the sign-up screen component.
 type SignUpScreenProps = {
   onSubmit: (values: SignUpValues) => void;
 };
 
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const minimumPasswordLength = 8;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MINIMUM_PASSWORD_LENGTH = 8;
 
 function FieldError({ id, children }: { id: string; children: string }) {
   return (
@@ -41,11 +45,11 @@ export function SignInScreen({ onSubmit }: SignInScreenProps) {
     event.preventDefault();
 
     const nextErrors: typeof errors = {};
-    if (!emailPattern.test(email.trim())) {
+    if (!EMAIL_PATTERN.test(email.trim())) {
       nextErrors.email = 'Enter a valid email address.';
     }
-    if (password.length < minimumPasswordLength) {
-      nextErrors.password = `Password must be at least ${minimumPasswordLength} characters.`;
+    if (password.length < MINIMUM_PASSWORD_LENGTH) {
+      nextErrors.password = `Password must be at least ${MINIMUM_PASSWORD_LENGTH} characters.`;
     }
     setErrors(nextErrors);
 
@@ -127,11 +131,11 @@ export function SignUpScreen({ onSubmit }: SignUpScreenProps) {
     event.preventDefault();
 
     const nextErrors: typeof errors = {};
-    if (!emailPattern.test(email.trim())) {
+    if (!EMAIL_PATTERN.test(email.trim())) {
       nextErrors.email = 'Enter a valid email address.';
     }
-    if (password.length < minimumPasswordLength) {
-      nextErrors.password = `Password must be at least ${minimumPasswordLength} characters.`;
+    if (password.length < MINIMUM_PASSWORD_LENGTH) {
+      nextErrors.password = `Password must be at least ${MINIMUM_PASSWORD_LENGTH} characters.`;
     }
     if (passwordConfirmation !== password) {
       nextErrors.passwordConfirmation =
