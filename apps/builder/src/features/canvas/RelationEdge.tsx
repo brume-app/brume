@@ -12,6 +12,7 @@ import { useProjectStore } from './projectStoreContext';
 /** Data for a relation edge, including its cardinality and validation issues. */
 export type RelationEdgeData = {
   kind: RelationKind;
+  validationIssues?: string[];
 };
 
 /** A React Flow edge representing a model relation. */
@@ -61,6 +62,7 @@ export function RelationEdge({
   data,
 }: EdgeProps<RelationEdgeModel>) {
   const store = useProjectStore();
+  const validationIssues = data?.validationIssues ?? [];
   const [edgePath, labelX, labelY] = getBezierPath({
     sourceX,
     sourceY,
@@ -77,7 +79,15 @@ export function RelationEdge({
 
   return (
     <>
-      <BaseEdge id={id} path={edgePath} />
+      <BaseEdge
+        id={id}
+        path={edgePath}
+        style={
+          validationIssues.length > 0
+            ? { stroke: '#dc2626', strokeWidth: 2 }
+            : undefined
+        }
+      />
       <EdgeLabelRenderer>
         <div
           className="nodrag nopan"
@@ -99,6 +109,21 @@ export function RelationEdge({
               </option>
             ))}
           </select>
+          {validationIssues.length > 0 && (
+            <ul
+              aria-label="Relation validation errors"
+              role="status"
+              style={{
+                color: '#b91c1c',
+                margin: '4px 0 0',
+                paddingLeft: '18px',
+              }}
+            >
+              {validationIssues.map((message, index) => (
+                <li key={`${index}-${message}`}>{message}</li>
+              ))}
+            </ul>
+          )}
         </div>
       </EdgeLabelRenderer>
     </>

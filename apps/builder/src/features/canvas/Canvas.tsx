@@ -17,6 +17,9 @@ import {
 import type { Relation } from '@brume/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import '@xyflow/react/dist/style.css';
+import { validate } from '@brume/generator/validate';
+import { projectSchema } from '@brume/shared';
+import { mapValidationIssuesToCanvas } from './validationIssues';
 import { ModelBlock, type ModelNode } from '../model-block/ModelBlock';
 import { BLOCK_DRAG_TYPE, BlockPalette } from './BlockPalette';
 import { createModelNode } from './nodeFactory';
@@ -34,6 +37,13 @@ import {
 
 const nodeTypes = { model: ModelBlock };
 const edgeTypes = { relation: RelationEdge };
+
+function sameMessages(first: string[] | undefined, second: string[]): boolean {
+  return (
+    (first?.length ?? 0) === second.length &&
+    second.every((message, index) => first?.[index] === message)
+  );
+}
 
 /** Indicates if an edge removal should be persisted separately. */
 export function shouldDeleteRelationIndependently(
@@ -115,6 +125,67 @@ function CanvasContent() {
       });
     });
   }, [projectEdges, setEdges]);
+
+  useEffect(() => {
+    const parsed = projectSchema.safeParse(project);
+    let issues;
+
+    if (parsed.success) {
+      issues = validate(parsed.data);
+    } else {
+      issues = parsed.error.issues.map((issue) => ({
+        path: issue.path.filter(
+          (segment): segment is string | number =>
+            typeof segment === 'string' || typeof segment === 'number',
+        ),
+        message: issue.message,
+      }));
+    }
+
+    const targets = mapValidationIssuesToCanvas(
+      issues,
+      project.models,
+      project.relations.map((relation) => ({
+        id: relation.id,
+        source: relation.from,
+        target: relation.to,
+      })),
+    );
+
+    setNodes((currentNodes) =>
+      currentNodes.map((node) => {
+        const validationIssues = targets.modelIssues.get(node.id) ?? [];
+        if (sameMessages(node.data.validationIssues, validationIssues)) {
+          return node;
+        }
+
+        const data = { ...node.data };
+        if (validationIssues.length === 0) {
+          delete data.validationIssues;
+        } else {
+          data.validationIssues = validationIssues;
+        }
+        return { ...node, data };
+      }),
+    );
+
+    setEdges((currentEdges) =>
+      currentEdges.map((edge) => {
+        const validationIssues = targets.relationIssues.get(edge.id) ?? [];
+        if (sameMessages(edge.data?.validationIssues, validationIssues)) {
+          return edge;
+        }
+
+        const data = { ...edge.data, kind: edge.data?.kind ?? 'one-to-many' };
+        if (validationIssues.length === 0) {
+          delete data.validationIssues;
+        } else {
+          data.validationIssues = validationIssues;
+        }
+        return { ...edge, data };
+      }),
+    );
+  }, [project, setNodes, setEdges]);
 
   function handleConnect(connection: Connection) {
     const newEdge = createRelationEdge(connection, edges);

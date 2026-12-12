@@ -10,9 +10,6 @@ export function createModelNode(
   return {
     id: crypto.randomUUID(),
     name,
-    fields: [
-      createField({ name: 'id', required: true, unique: true }),
-      createField({ name: 'name' }),
-    ],
+    fields: [createField({ name: 'name' })],
   };
 }

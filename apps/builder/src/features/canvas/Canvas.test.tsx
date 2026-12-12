@@ -17,7 +17,8 @@ describe('Canvas', () => {
     await user.click(screen.getByRole('button', { name: 'Model' }));
 
     expect(screen.getByDisplayValue('NewModel')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('id')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('name')).toBeInTheDocument();
+    expect(screen.queryByDisplayValue('id')).not.toBeInTheDocument();
   });
 
   it('deletes a selected model block with Backspace', async () => {
