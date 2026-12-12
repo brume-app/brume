@@ -2,13 +2,12 @@ import {
   BaseEdge,
   EdgeLabelRenderer,
   getBezierPath,
-  useReactFlow,
   type Connection,
   type Edge,
   type EdgeProps,
 } from '@xyflow/react';
 import type { RelationKind } from '@brume/shared';
-import type { ModelNode } from '../model-block/ModelBlock';
+import { useProjectStore } from './projectStoreContext';
 
 /** Data for a relation edge, including its cardinality and validation issues. */
 export type RelationEdgeData = {
@@ -62,7 +61,7 @@ export function RelationEdge({
   targetPosition,
   data,
 }: EdgeProps<RelationEdgeModel>) {
-  const { setEdges } = useReactFlow<ModelNode, RelationEdgeModel>();
+  const store = useProjectStore();
   const validationIssues = data?.validationIssues ?? [];
   const [edgePath, labelX, labelY] = getBezierPath({
     sourceX,
@@ -75,11 +74,7 @@ export function RelationEdge({
 
   function handleKindChange(event: React.ChangeEvent<HTMLSelectElement>) {
     const kind = event.target.value as RelationKind;
-    setEdges((currentEdges) =>
-      currentEdges.map((edge) =>
-        edge.id === id ? { ...edge, data: { ...edge.data, kind } } : edge,
-      ),
-    );
+    store.updateRelation(id, kind);
   }
 
   return (

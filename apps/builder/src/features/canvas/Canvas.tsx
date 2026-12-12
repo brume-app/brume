@@ -1,144 +1,191 @@
 import {
-  addEdge,
   Background,
   Controls,
+  MiniMap,
   Panel,
   ReactFlow,
   ReactFlowProvider,
   useEdgesState,
-  useReactFlow,
   useNodesState,
+  useReactFlow,
+  type NodeChangeset,
+  type EdgeChangeset,
   type XYPosition,
   type Connection,
+  type OnBeforeDelete,
 } from '@xyflow/react';
+import type { Relation } from '@brume/shared';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import '@xyflow/react/dist/style.css';
-import { useEffect } from 'react';
 import { validate } from '@brume/generator/validate';
 import { projectSchema } from '@brume/shared';
+import { mapValidationIssuesToCanvas } from './validationIssues';
 import { ModelBlock, type ModelNode } from '../model-block/ModelBlock';
 import { BLOCK_DRAG_TYPE, BlockPalette } from './BlockPalette';
 import { createModelNode } from './nodeFactory';
-import { createCanvasProject } from './canvasProject';
 import {
   createRelationEdge,
   RelationEdge,
-  type RelationEdgeData,
   type RelationEdgeModel,
 } from './RelationEdge';
-import { mapValidationIssuesToCanvas } from './validationIssues';
+import { ProjectStore } from './projectStore';
+import {
+  ProjectStoreContext,
+  useProjectSnapshot,
+  useProjectStore,
+} from './projectStoreContext';
 
 const nodeTypes = { model: ModelBlock };
 const edgeTypes = { relation: RelationEdge };
 
-function sameMessages(first: string[] | undefined, second: string[]) {
+function sameMessages(first: string[] | undefined, second: string[]): boolean {
   return (
     (first?.length ?? 0) === second.length &&
     second.every((message, index) => first?.[index] === message)
   );
 }
 
-function CanvasContent() {
-  const [nodes, setNodes, onNodesChange] = useNodesState<ModelNode>([]);
-  const [edges, setEdges, onEdgesChange] = useEdgesState<RelationEdgeModel>([]);
-  const { screenToFlowPosition } = useReactFlow<ModelNode>();
+/** Indicates if an edge removal should be persisted separately. */
+export function shouldDeleteRelationIndependently(
+  relation: Relation | undefined,
+  deletingModelIds: ReadonlySet<string>,
+) {
+  return (
+    relation === undefined ||
+    (!deletingModelIds.has(relation.from) && !deletingModelIds.has(relation.to))
+  );
+}
 
-  const validationKey = JSON.stringify({
-    models: nodes.map((node) => ({
-      id: node.id,
-      label: node.data.label,
-      fields: node.data.fields,
-    })),
-    relations: edges.map((edge) => ({
-      id: edge.id,
-      source: edge.source,
-      target: edge.target,
-      kind: edge.data?.kind,
-    })),
-  });
+function CanvasContent() {
+  const store = useProjectStore();
+  const project = useProjectSnapshot(store);
+  const { screenToFlowPosition } = useReactFlow<ModelNode>();
+  const projectNodes = useMemo<ModelNode[]>(
+    () =>
+      project.models.map((model) => ({
+        id: model.id,
+        type: 'model',
+        position: project.layout[model.id] ?? { x: 80, y: 80 },
+        data: { model },
+      })),
+    [project],
+  );
+  const projectEdges = useMemo<RelationEdgeModel[]>(
+    () =>
+      project.relations
+        .filter(
+          (relation) =>
+            project.models.some((model) => model.id === relation.from) &&
+            project.models.some((model) => model.id === relation.to),
+        )
+        .map((relation) => ({
+          id: relation.id,
+          source: relation.from,
+          target: relation.to,
+          type: 'relation',
+          data: { kind: relation.kind },
+        })),
+    [project],
+  );
+  const [nodes, setNodes] = useNodesState<ModelNode>(projectNodes);
+  const [edges, setEdges] = useEdgesState<RelationEdgeModel>(projectEdges);
+  const pointerDraggingNodeIds = useRef(new Set<string>());
+  const deletingModelIds = useRef(new Set<string>());
+
+  const handleBeforeDelete: OnBeforeDelete<
+    ModelNode,
+    RelationEdgeModel
+  > = async ({ nodes: nodesToDelete }) => {
+    for (const node of nodesToDelete) {
+      deletingModelIds.current.add(node.id);
+    }
+    return true;
+  };
 
   useEffect(() => {
-    let cancelled = false;
-    const project = createCanvasProject(nodes, edges);
+    setNodes((currentNodes) => {
+      const currentById = new Map(currentNodes.map((node) => [node.id, node]));
+      return projectNodes.map((node) => {
+        const current = currentById.get(node.id);
+        return current
+          ? { ...current, ...node, selected: current.selected }
+          : node;
+      });
+    });
+  }, [projectNodes, setNodes]);
+
+  useEffect(() => {
+    setEdges((currentEdges) => {
+      const currentById = new Map(currentEdges.map((edge) => [edge.id, edge]));
+      return projectEdges.map((edge) => {
+        const current = currentById.get(edge.id);
+        return current
+          ? { ...current, ...edge, selected: current.selected }
+          : edge;
+      });
+    });
+  }, [projectEdges, setEdges]);
+
+  useEffect(() => {
     const parsed = projectSchema.safeParse(project);
+    let issues;
 
-    try {
-      const issues = parsed.success
-        ? validate(parsed.data).map((issue) => ({
-            path: issue.path,
-            message: issue.message,
-          }))
-        : parsed.error.issues.map((issue) => ({
-            path: issue.path.filter(
-              (segment): segment is string | number =>
-                typeof segment === 'string' || typeof segment === 'number',
-            ),
-            message: issue.message,
-          }));
-
-      if (cancelled) return;
-
-      const targets = mapValidationIssuesToCanvas(issues, nodes, edges);
-
-      setNodes((currentNodes) => {
-        let changed = false;
-        const nextNodes = currentNodes.map((node) => {
-          const messages = targets.modelIssues.get(node.id) ?? [];
-          if (sameMessages(node.data.validationIssues, messages)) return node;
-
-          changed = true;
-          const data = { ...node.data };
-          delete data.validationIssues;
-          return {
-            ...node,
-            data: messages.length
-              ? { ...data, validationIssues: messages }
-              : data,
-          };
-        });
-        return changed ? nextNodes : currentNodes;
-      });
-
-      setEdges((currentEdges) => {
-        let changed = false;
-        const nextEdges = currentEdges.map((edge) => {
-          const messages = targets.relationIssues.get(edge.id) ?? [];
-          if (sameMessages(edge.data?.validationIssues, messages)) return edge;
-
-          changed = true;
-          const data: RelationEdgeData = {
-            ...edge.data,
-            kind: edge.data?.kind ?? 'one-to-many',
-            ...(messages.length ? { validationIssues: messages } : {}),
-          };
-          return { ...edge, data };
-        });
-        return changed ? nextEdges : currentEdges;
-      });
-    } catch {
-      if (!cancelled) {
-        setNodes((currentNodes) =>
-          currentNodes.map((node) => {
-            if (!node.data.validationIssues) return node;
-            const data = { ...node.data };
-            delete data.validationIssues;
-            return { ...node, data };
-          }),
-        );
-        setEdges((currentEdges) =>
-          currentEdges.map((edge) => {
-            if (!edge.data?.validationIssues) return edge;
-            const data = { ...edge.data };
-            delete data.validationIssues;
-            return { ...edge, data };
-          }),
-        );
-      }
+    if (parsed.success) {
+      issues = validate(parsed.data);
+    } else {
+      issues = parsed.error.issues.map((issue) => ({
+        path: issue.path.filter(
+          (segment): segment is string | number =>
+            typeof segment === 'string' || typeof segment === 'number',
+        ),
+        message: issue.message,
+      }));
     }
 
-    return () => {
-      cancelled = true;
-    };
-  }, [validationKey, setEdges, setNodes]);
+    const targets = mapValidationIssuesToCanvas(
+      issues,
+      project.models,
+      project.relations.map((relation) => ({
+        id: relation.id,
+        source: relation.from,
+        target: relation.to,
+      })),
+    );
+
+    setNodes((currentNodes) =>
+      currentNodes.map((node) => {
+        const validationIssues = targets.modelIssues.get(node.id) ?? [];
+        if (sameMessages(node.data.validationIssues, validationIssues)) {
+          return node;
+        }
+
+        const data = { ...node.data };
+        if (validationIssues.length === 0) {
+          delete data.validationIssues;
+        } else {
+          data.validationIssues = validationIssues;
+        }
+        return { ...node, data };
+      }),
+    );
+
+    setEdges((currentEdges) =>
+      currentEdges.map((edge) => {
+        const validationIssues = targets.relationIssues.get(edge.id) ?? [];
+        if (sameMessages(edge.data?.validationIssues, validationIssues)) {
+          return edge;
+        }
+
+        const data = { ...edge.data, kind: edge.data?.kind ?? 'one-to-many' };
+        if (validationIssues.length === 0) {
+          delete data.validationIssues;
+        } else {
+          data.validationIssues = validationIssues;
+        }
+        return { ...edge, data };
+      }),
+    );
+  }, [project, setNodes, setEdges]);
 
   function handleConnect(connection: Connection) {
     const newEdge = createRelationEdge(connection, edges);
@@ -146,7 +193,13 @@ function CanvasContent() {
       return;
     }
 
-    setEdges((currentEdges) => addEdge(newEdge, currentEdges));
+    if (!newEdge.data) return;
+    store.addRelation({
+      id: newEdge.id,
+      from: newEdge.source,
+      to: newEdge.target,
+      kind: newEdge.data.kind,
+    });
   }
 
   function handleDragOver(event: React.DragEvent<HTMLDivElement>) {
@@ -155,7 +208,7 @@ function CanvasContent() {
   }
 
   function addModelNode(position: XYPosition) {
-    setNodes((currentNodes) => [...currentNodes, createModelNode(position)]);
+    store.addModel(createModelNode(position), position);
   }
 
   function handleCreateBlock(type: 'model') {
@@ -163,16 +216,12 @@ function CanvasContent() {
       return;
     }
 
-    setNodes((currentNodes) => {
-      const index = currentNodes.length;
-      return [
-        ...currentNodes,
-        createModelNode({
-          x: 80 + (index % 4) * 320,
-          y: 80 + Math.floor(index / 4) * 220,
-        }),
-      ];
-    });
+    const index = project.models.length;
+    const position = {
+      x: 80 + (index % 4) * 320,
+      y: 80 + Math.floor(index / 4) * 220,
+    };
+    store.addModel(createModelNode(position), position);
   }
 
   function handleDrop(event: React.DragEvent<HTMLDivElement>) {
@@ -181,8 +230,94 @@ function CanvasContent() {
       return;
     }
 
-    addModelNode(screenToFlowPosition({ x: event.clientX, y: event.clientY }));
+    addModelNode(
+      screenToFlowPosition({
+        x: Number.isFinite(event.clientX) ? event.clientX : 320,
+        y: Number.isFinite(event.clientY) ? event.clientY : 240,
+      }),
+    );
   }
+
+  function handleNodesChange(changes: NodeChangeset<ModelNode>) {
+    const nodeChanges = changes.toArray();
+    setNodes((currentNodes) => changes.applyTo(currentNodes));
+    for (const change of nodeChanges) {
+      if (change.type === 'remove') {
+        pointerDraggingNodeIds.current.delete(change.id);
+        store.deleteModel(change.id);
+        deletingModelIds.current.delete(change.id);
+      } else if (change.type === 'position') {
+        if (change.dragging === true) {
+          pointerDraggingNodeIds.current.add(change.id);
+        } else if (
+          change.dragging === false &&
+          change.position &&
+          !pointerDraggingNodeIds.current.has(change.id)
+        ) {
+          store.updateLayouts({ [change.id]: change.position }, false);
+        }
+      }
+    }
+  }
+
+  function handleEdgesChange(changes: EdgeChangeset<RelationEdgeModel>) {
+    setEdges((currentEdges) => changes.applyTo(currentEdges));
+    for (const change of changes.toArray()) {
+      if (change.type !== 'remove') continue;
+
+      const relation = project.relations.find(({ id }) => id === change.id);
+      if (
+        shouldDeleteRelationIndependently(relation, deletingModelIds.current)
+      ) {
+        store.deleteRelation(change.id);
+      }
+    }
+  }
+
+  function handleNodeDragStop(
+    _event: MouseEvent | TouchEvent,
+    _node: ModelNode,
+    draggedNodes: ModelNode[],
+  ) {
+    store.updateLayouts(
+      Object.fromEntries(draggedNodes.map((node) => [node.id, node.position])),
+    );
+    for (const node of draggedNodes) {
+      pointerDraggingNodeIds.current.delete(node.id);
+    }
+  }
+
+  function handleNodeDragStart(
+    _event: MouseEvent | TouchEvent,
+    _node: ModelNode,
+    draggedNodes: ModelNode[],
+  ) {
+    for (const node of draggedNodes) {
+      pointerDraggingNodeIds.current.add(node.id);
+    }
+  }
+
+  function handleShortcuts(event: KeyboardEvent) {
+    const target = event.target;
+    if (
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement ||
+      target instanceof HTMLSelectElement ||
+      (target instanceof HTMLElement && target.isContentEditable)
+    ) {
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+      event.preventDefault();
+      if (event.shiftKey) store.redo();
+      else store.undo();
+    }
+  }
+
+  useEffect(() => {
+    window.addEventListener('keydown', handleShortcuts);
+    return () => window.removeEventListener('keydown', handleShortcuts);
+  }, [store]);
 
   return (
     <div
@@ -193,17 +328,63 @@ function CanvasContent() {
     >
       <ReactFlow
         nodes={nodes}
-        onNodesChange={onNodesChange}
+        onNodesChange={handleNodesChange}
+        onBeforeDelete={handleBeforeDelete}
         nodeTypes={nodeTypes}
         edges={edges}
-        onEdgesChange={onEdgesChange}
+        onEdgesChange={handleEdgesChange}
         onConnect={handleConnect}
+        onNodeDragStart={handleNodeDragStart}
+        onNodeDragStop={handleNodeDragStop}
         edgeTypes={edgeTypes}
       >
         <Background />
         <Controls />
+        <MiniMap />
         <Panel position="top-left">
           <BlockPalette onCreateBlock={handleCreateBlock} />
+        </Panel>
+        <Panel position="top-right">
+          <div
+            aria-label="Canvas actions"
+            style={{
+              display: 'flex',
+              gap: '8px',
+              padding: '8px',
+              background: 'white',
+            }}
+          >
+            <button
+              type="button"
+              onClick={store.undo}
+              disabled={!store.canUndo()}
+            >
+              Undo
+            </button>
+            <button
+              type="button"
+              onClick={store.redo}
+              disabled={!store.canRedo()}
+            >
+              Redo
+            </button>
+          </div>
+        </Panel>
+        <Panel position="bottom-left">
+          <div
+            aria-label="Keyboard shortcuts"
+            style={{
+              padding: '8px',
+              marginLeft: '54px',
+              background: 'white',
+              fontSize: '12px',
+            }}
+          >
+            <strong>Shortcuts</strong>
+            <div>Undo: Ctrl/Cmd+Z</div>
+            <div>Redo: Ctrl/Cmd+Shift+Z</div>
+            <div>Delete selected: Backspace</div>
+          </div>
         </Panel>
       </ReactFlow>
     </div>
@@ -218,12 +399,15 @@ function CanvasContent() {
  * fills its container and renders nothing if that container has no
  * height.
  *
- * Nodes live in local state only and are lost when the component unmounts.
  */
 export function Canvas() {
+  const [store] = useState(() => new ProjectStore());
+
   return (
-    <ReactFlowProvider>
-      <CanvasContent />
-    </ReactFlowProvider>
+    <ProjectStoreContext.Provider value={store}>
+      <ReactFlowProvider>
+        <CanvasContent />
+      </ReactFlowProvider>
+    </ProjectStoreContext.Provider>
   );
 }

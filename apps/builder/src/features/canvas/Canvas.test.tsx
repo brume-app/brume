@@ -1,13 +1,13 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { Canvas } from './Canvas';
+import { Canvas, shouldDeleteRelationIndependently } from './Canvas';
 
 describe('Canvas', () => {
   it('starts with no model blocks', () => {
     render(<Canvas />);
 
-    expect(screen.queryByText('New model')).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue('NewModel')).not.toBeInTheDocument();
   });
 
   it('adds a model block when activating the palette button', async () => {
@@ -16,9 +16,102 @@ describe('Canvas', () => {
 
     await user.click(screen.getByRole('button', { name: 'Model' }));
 
-    expect(screen.getByText('New model')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('NewModel')).toBeInTheDocument();
     expect(screen.getByDisplayValue('name')).toBeInTheDocument();
     expect(screen.queryByDisplayValue('id')).not.toBeInTheDocument();
+  });
+
+  it('deletes a selected model block with Backspace', async () => {
+    render(<Canvas />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Model' }));
+    const node = screen.getByRole('group');
+    fireEvent.click(node);
+    expect(node).toHaveClass('selected');
+    fireEvent.keyDown(document.body, { key: 'Backspace', code: 'Backspace' });
+
+    await waitFor(() =>
+      expect(screen.queryByRole('group')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('does not remove a relation separately when a linked model is being removed', () => {
+    const relation = {
+      id: 'relation-1',
+      from: 'model-1',
+      to: 'model-2',
+      kind: 'one-to-many' as const,
+    };
+
+    expect(
+      shouldDeleteRelationIndependently(relation, new Set(['model-1'])),
+    ).toBe(false);
+    expect(
+      shouldDeleteRelationIndependently(relation, new Set(['model-2'])),
+    ).toBe(false);
+    expect(shouldDeleteRelationIndependently(relation, new Set())).toBe(true);
+  });
+
+  it('keeps keyboard-moved blocks in their project position after editing', async () => {
+    const user = userEvent.setup();
+    render(<Canvas />);
+
+    await user.click(screen.getByRole('button', { name: 'Model' }));
+    const node = screen.getByRole('group');
+    const originalTransform = node.style.transform;
+
+    fireEvent.click(node);
+    node.focus();
+    fireEvent.keyDown(node, { key: 'ArrowRight' });
+
+    await waitFor(() =>
+      expect(node.style.transform).not.toBe(originalTransform),
+    );
+    const movedTransform = node.style.transform;
+
+    await user.clear(screen.getByRole('textbox', { name: 'Model name' }));
+    await user.type(
+      screen.getByRole('textbox', { name: 'Model name' }),
+      'Renamed model',
+    );
+
+    await waitFor(() =>
+      expect(screen.getByDisplayValue('Renamed model')).toBeInTheDocument(),
+    );
+    expect(node.style.transform).toBe(movedTransform);
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Model name' })).toHaveValue(
+        'NewModel',
+      ),
+    );
+    expect(node.style.transform).toBe(movedTransform);
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(node.style.transform).toBe(originalTransform));
+  });
+
+  it('undoes consecutive keyboard movement in one step', async () => {
+    const user = userEvent.setup();
+    render(<Canvas />);
+
+    await user.click(screen.getByRole('button', { name: 'Model' }));
+    const node = screen.getByRole('group');
+    const originalTransform = node.style.transform;
+
+    fireEvent.click(node);
+    node.focus();
+    fireEvent.keyDown(node, { key: 'ArrowRight' });
+    fireEvent.keyDown(node, { key: 'ArrowRight' });
+    fireEvent.keyDown(node, { key: 'ArrowDown' });
+
+    await waitFor(() =>
+      expect(node.style.transform).not.toBe(originalTransform),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(node.style.transform).toBe(originalTransform));
   });
 
   it('adds a model block when dropping it from the palette', () => {
@@ -33,7 +126,7 @@ describe('Canvas', () => {
       },
     });
 
-    expect(screen.getAllByText('New model')).toHaveLength(1);
+    expect(screen.getAllByDisplayValue('NewModel')).toHaveLength(1);
   });
 
   it('adds, edits and removes a field from a model block', async () => {
