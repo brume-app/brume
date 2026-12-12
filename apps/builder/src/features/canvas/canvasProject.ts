@@ -1,85 +1,9 @@
 import type { Field, Project } from '@brume/shared';
-import type { ModelNode, ModelNodeData } from '../model-block/ModelBlock';
+import type { ModelNode } from '../model-block/ModelBlock';
 import type { RelationEdgeModel } from './RelationEdge';
 
-function toModelName(label: string) {
-  const name = (label.match(/[A-Za-z0-9]+/g) ?? [])
-    .map((word) => word[0].toUpperCase() + word.slice(1))
-    .join('');
-  const normalized = /^[A-Za-z]/.test(name) ? name : `Model${name}`;
-  return normalized.slice(0, 63) || 'Model';
-}
-
-function toProjectField(field: ModelNodeData['fields'][number]): Field {
-  const base = {
-    id: field.id,
-    name: field.name,
-    required: field.required,
-    unique: field.unique,
-  };
-  const defaultValue = field.defaultValue;
-  let candidate: unknown;
-
-  switch (field.type) {
-    case 'string':
-      candidate = {
-        ...base,
-        type: 'string',
-        ...(defaultValue === '' ? {} : { defaultValue }),
-      };
-      break;
-    case 'number': {
-      const value = Number(defaultValue);
-      candidate = {
-        ...base,
-        type: 'number',
-        ...(defaultValue === '' || !Number.isFinite(value)
-          ? {}
-          : { defaultValue: value }),
-      };
-      break;
-    }
-    case 'boolean':
-      candidate = {
-        ...base,
-        type: 'boolean',
-        ...(defaultValue === 'true' || defaultValue === 'false'
-          ? { defaultValue: defaultValue === 'true' }
-          : {}),
-      };
-      break;
-    case 'date':
-      candidate = {
-        ...base,
-        type: 'date',
-        ...(defaultValue === '' ? {} : { defaultValue }),
-      };
-      break;
-    case 'json': {
-      try {
-        candidate = {
-          ...base,
-          type: 'json',
-          ...(defaultValue === ''
-            ? {}
-            : { defaultValue: JSON.parse(defaultValue) as unknown }),
-        };
-      } catch {
-        candidate = { ...base, type: 'json' };
-      }
-      break;
-    }
-    case 'enum':
-      candidate = {
-        ...base,
-        type: 'enum',
-        enumValues: [defaultValue || 'VALUE'],
-        ...(defaultValue === '' ? {} : { defaultValue }),
-      };
-      break;
-  }
-
-  return candidate as Field;
+function toProjectField(field: Field): Field {
+  return field;
 }
 
 /** Builds the project document consumed by generator validation from canvas state. */
@@ -99,8 +23,8 @@ export function createCanvasProject(
     name: 'Canvas',
     models: nodes.map(({ id, data }) => ({
       id,
-      name: toModelName(data.label),
-      fields: data.fields.map(toProjectField),
+      name: data.model.name,
+      fields: data.model.fields.map(toProjectField),
     })),
     relations,
     layout: Object.fromEntries(nodes.map((node) => [node.id, node.position])),
