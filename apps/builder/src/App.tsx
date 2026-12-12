@@ -7,9 +7,6 @@ import {
 } from './features/auth/AuthScreens';
 import { Canvas } from './features/canvas/Canvas';
 
-/**
- * Root component of the builder app.
- */
 type AppProps = {
   onSignIn?: (values: SignInValues) => void;
   onSignUp?: (values: SignUpValues) => void;
@@ -26,6 +23,9 @@ function getRoute() {
   return 'canvas';
 }
 
+/**
+ * Root component of the builder app.
+ */
 export function App({
   onSignIn = () => undefined,
   onSignUp = () => undefined,
@@ -41,20 +41,20 @@ export function App({
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
 
-  if (route === 'signin') {
-    return <SignInScreen onSubmit={onSignIn} />;
-  }
-  if (route === 'signup') {
-    return <SignUpScreen onSubmit={onSignUp} />;
-  }
-
   return (
-    <div className="canvas-app">
-      <nav className="canvas-auth-links" aria-label="Authentication navigation">
-        <a href="#/signin">Sign in</a>
-        <a href="#/signup">Sign up</a>
-      </nav>
-      <Canvas />
-    </div>
+    <>
+      {route === 'signin' && <SignInScreen onSubmit={onSignIn} />}
+      {route === 'signup' && <SignUpScreen onSubmit={onSignUp} />}
+      <div className="canvas-app" hidden={route !== 'canvas'}>
+        <nav
+          className="canvas-auth-links"
+          aria-label="Authentication navigation"
+        >
+          <a href="#/signin">Sign in</a>
+          <a href="#/signup">Sign up</a>
+        </nav>
+        <Canvas />
+      </div>
+    </>
   );
 }
