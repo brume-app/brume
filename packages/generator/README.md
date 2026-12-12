@@ -56,6 +56,8 @@ Project ──validate──▶ issues? ──yes──▶ { ok: false, issues }
 
 | File               | Role                                                                                              |
 | ------------------ | ------------------------------------------------------------------------------------------------- |
+| `index.ts`         | The package entry: `generate` runs `validate`, then `parse` and `generateFiles`                   |
+| `types.ts`         | The exported types: `GenerateResult`, `GeneratedFile` and `GenerationIssue`                       |
 | `validate.ts`      | Finds every problem across models, fields and relations that would break the generated backend    |
 | `parse.ts`         | Builds the internal model, `ProjectModel`, from a valid project                                   |
 | `naming.ts`        | The naming rules of everything the generator adds. `parse` and `validate` both use it             |
@@ -111,6 +113,7 @@ It reports:
 
 - the same `id` used twice, anywhere in the project;
 - a relation to a model that does not exist;
+- a relation from a model to itself, and a second relation between the same two models in either direction, both [not supported yet](#not-supported-yet), with the issue on the relation itself (`['relations', i]`);
 - an enum with the same value twice;
 - two model names that differ only by case (`User` and `user` both give `prisma.user`), and a generated enum named exactly like a model or another enum;
 - a model or enum name that Prisma reserves: its scalar types, `Prisma`, `PrismaClient` and the JavaScript keywords (`RESERVED_TYPE_NAMES`);
@@ -185,7 +188,7 @@ An output step turns the internal model into one or more files: for example the 
    - Unit tests in `src/<step>.test.ts`, on small projects built with `parse` (see `prismaSchema.test.ts`).
    - A file snapshot of both sample projects with `toMatchFileSnapshot` in `src/__snapshots__/`. Its diff is the before/after sample the pull request template asks for.
    - When a real tool can check the output, run it in the tests, the way `generateFiles.test.ts` runs `prisma validate`, `prisma format --check` and `prisma migrate diff`. Add a test that the check can fail, so it never passes silently.
-   - Update the expected list of files.
+   - Add the new paths to the expected lists of files: in the step's own path test (for example in `dockerFiles.test.ts`) and in `index.test.ts`, which compares the whole list of paths with `toEqual`. `generateFiles.test.ts` checks that every file stays sorted by path.
 5. **Document it:** TSDoc on every export, and this README.
 
 ## Prisma facts measured on 7.10.1
