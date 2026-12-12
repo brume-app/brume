@@ -271,14 +271,37 @@ function CanvasContent() {
         <Controls />
         <MiniMap />
         <Panel position="top-left">
-          <BlockPalette onCreateBlock={handleCreateBlock} />
+          <div
+            style={{
+              display: 'flex',
+              gap: '20px',
+              alignItems: 'center',
+              width: '100%',
+            }}
+          >
+            <BlockPalette onCreateBlock={handleCreateBlock} />
+            <div
+              aria-label="Keyboard shortcuts"
+              style={{
+                padding: '8px',
+                background: 'white',
+                fontSize: '12px',
+              }}
+            >
+              <strong>Shortcuts</strong>
+              <div>Undo: Ctrl/Cmd+Z</div>
+              <div>Redo: Ctrl/Cmd+Shift+Z</div>
+              <div>Delete selected: Backspace</div>
+            </div>
+          </div>
         </Panel>
-        <Panel position="top-right">
+        <Panel position="bottom-left">
           <div
             aria-label="Canvas actions"
             style={{
               display: 'flex',
               gap: '8px',
+              marginLeft: '45px',
               padding: '8px',
               background: 'white',
             }}
@@ -297,22 +320,6 @@ function CanvasContent() {
             >
               Redo
             </button>
-          </div>
-        </Panel>
-        <Panel position="bottom-left">
-          <div
-            aria-label="Keyboard shortcuts"
-            style={{
-              padding: '8px',
-              marginLeft: '54px',
-              background: 'white',
-              fontSize: '12px',
-            }}
-          >
-            <strong>Shortcuts</strong>
-            <div>Undo: Ctrl/Cmd+Z</div>
-            <div>Redo: Ctrl/Cmd+Shift+Z</div>
-            <div>Delete selected: Backspace</div>
           </div>
         </Panel>
       </ReactFlow>
