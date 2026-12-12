@@ -18,6 +18,7 @@ describe('Canvas', () => {
 
     expect(screen.getByText('New model')).toBeInTheDocument();
     expect(screen.getByDisplayValue('name')).toBeInTheDocument();
+    expect(screen.queryByDisplayValue('id')).not.toBeInTheDocument();
   });
 
   it('adds a model block when dropping it from the palette', () => {
