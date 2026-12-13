@@ -24,8 +24,8 @@ export const FIELD_TYPES: FieldType[] = [
  * Data carried by a model node in the canvas.
  *
  * @remarks
- * The model name is shown in the node title and the field list defines the
- * structure we will eventually align with the shared generator contract.
+ * The node carries the shared exchange-format model without a canvas-specific
+ * field representation.
  */
 export type ModelNodeData = {
   model: Model;
@@ -36,9 +36,8 @@ export type ModelNodeData = {
  * A model block node rendered on the canvas.
  *
  * @remarks
- * The node type is intentionally specific to the canvas feature so the builder
- * can evolve independently from the shared generator schema before the final
- * exchange format is merged.
+ * The node type is canvas-specific; its model data follows the shared project
+ * schema.
  */
 export type ModelNode = Node<ModelNodeData, 'model'>;
 
