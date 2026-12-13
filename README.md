@@ -2,7 +2,7 @@
 
 Brume is a visual backend builder. Design your data model on a canvas (models, fields, relations), then export a ready-to-run backend project.
 
-> **Status:** early development. Brume is not usable yet.
+> **Status:** early development. The builder includes a local canvas demo with generator validation; saving projects through the API is in progress.
 
 ## Prerequisites
 
@@ -75,13 +75,13 @@ pnpm install
 
 ## Project structure
 
-| Folder               | Content                                            |
-| -------------------- | -------------------------------------------------- |
-| `apps/builder`       | The canvas web application                         |
-| `apps/api`           | The Brume backend API                              |
-| `packages/generator` | The code generation engine                         |
-| `packages/shared`    | The exchange format shared by canvas and generator |
-| `apps/website`       | The landing page (static HTML and CSS)             |
+| Folder                                   | Content                                            |
+| ---------------------------------------- | -------------------------------------------------- |
+| [`apps/builder`](apps/builder/README.md) | The canvas web application and local demo          |
+| `apps/api`                               | The Brume backend API                              |
+| `packages/generator`                     | The code generation engine                         |
+| `packages/shared`                        | The exchange format shared by canvas and generator |
+| `apps/website`                           | The landing page (static HTML and CSS)             |
 
 ## Contributing
 
