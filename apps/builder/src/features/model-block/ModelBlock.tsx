@@ -29,6 +29,7 @@ export const FIELD_TYPES: FieldType[] = [
  */
 export type ModelNodeData = {
   model: Model;
+  validationIssues?: string[];
 };
 
 /**
@@ -65,6 +66,7 @@ export function createField(overrides: Partial<Omit<Field, 'id'>> = {}): Field {
 export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
   const store = useProjectStore();
   const fields = data.model.fields;
+  const hasValidationIssues = (data.validationIssues?.length ?? 0) > 0;
   const [numberDrafts, setNumberDrafts] = useState<Record<string, string>>({});
   const [jsonDrafts, setJsonDrafts] = useState<Record<string, string>>({});
   const [jsonErrors, setJsonErrors] = useState<Record<string, string>>({});
@@ -314,7 +316,7 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
     <div
       style={{
         minWidth: '260px',
-        border: '1px solid #cbd5e1',
+        border: hasValidationIssues ? '2px solid #dc2626' : '1px solid #cbd5e1',
         borderRadius: '12px',
         background: '#ffffff',
         boxShadow: '0 6px 18px rgba(15, 23, 42, 0.08)',
@@ -350,6 +352,22 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
             }}
           />
         </div>
+
+        {hasValidationIssues && (
+          <ul
+            aria-label="Model validation errors"
+            role="status"
+            style={{
+              color: '#b91c1c',
+              margin: '0 12px 8px',
+              paddingLeft: '18px',
+            }}
+          >
+            {data.validationIssues?.map((message, index) => (
+              <li key={`${index}-${message}`}>{message}</li>
+            ))}
+          </ul>
+        )}
 
         <div style={{ padding: '8px 12px 12px' }}>
           {fields.length === 0 ? (

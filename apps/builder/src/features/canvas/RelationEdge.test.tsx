@@ -17,14 +17,18 @@ const relationNodes: Node[] = [
   { id: 'model-2', type: 'default', position: { x: 240, y: 0 }, data: {} },
 ];
 
-function RelationHarness() {
+function RelationHarness({
+  validationIssues = [],
+}: {
+  validationIssues?: string[];
+}) {
   const [edges, , onEdgesChange] = useEdgesState<RelationEdgeModel>([
     {
       id: 'relation-1',
       source: 'model-1',
       target: 'model-2',
       type: 'relation',
-      data: { kind: 'one-to-many' },
+      data: { kind: 'one-to-many', validationIssues },
     },
   ]);
 
@@ -124,5 +128,21 @@ describe('createRelationEdge', () => {
     await user.selectOptions(relationType, 'many-to-many');
 
     expect(store.getSnapshot().relations[0].kind).toBe('many-to-many');
+  });
+
+  it('displays validation messages on an invalid relation', async () => {
+    const store = new ProjectStore();
+    render(
+      <ProjectStoreContext.Provider value={store}>
+        <ReactFlowProvider>
+          <RelationHarness validationIssues={['Relation target is invalid']} />
+        </ReactFlowProvider>
+      </ProjectStoreContext.Provider>,
+    );
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Relation target is invalid',
+    );
+    expect(screen.getByLabelText('Relation type')).toBeInTheDocument();
   });
 });
