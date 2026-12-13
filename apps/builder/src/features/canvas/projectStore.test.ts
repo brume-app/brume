@@ -1,3 +1,4 @@
+import type { Field } from '@brume/shared';
 import { describe, expect, it } from 'vitest';
 import { ProjectStore } from './projectStore';
 
@@ -68,6 +69,49 @@ describe('ProjectStore', () => {
 
     store.removeField('model-1', 'field-1');
     expect(store.getSnapshot().models[0].fields).toHaveLength(0);
+  });
+
+  it('round-trips validation rules and soft-delete through the project store', () => {
+    const stringField: Field = {
+      id: 'field-name',
+      name: 'name',
+      type: 'string',
+      required: false,
+      unique: false,
+      validation: { minLength: 2, maxLength: 20, pattern: '^[a-z]+$' },
+    };
+    const store = new ProjectStore({
+      version: 1,
+      name: 'Test',
+      models: [
+        {
+          id: 'model-1',
+          name: 'User',
+          fields: [stringField],
+          softDelete: false,
+        },
+      ],
+      relations: [],
+      layout: {},
+    });
+
+    expect(store.getSnapshot().models[0]).toMatchObject({
+      fields: [stringField],
+      softDelete: false,
+    });
+
+    store.updateModel('model-1', { softDelete: true });
+    store.updateField('model-1', 'field-name', {
+      type: 'number',
+    } as Partial<Field>);
+
+    expect(store.getSnapshot().models[0].softDelete).toBe(true);
+    expect(store.getSnapshot().models[0].fields[0]).not.toHaveProperty(
+      'validation',
+    );
+
+    store.undo();
+    expect(store.getSnapshot().models[0].fields[0]).toEqual(stringField);
   });
 
   it('undoes and redoes document changes', () => {
