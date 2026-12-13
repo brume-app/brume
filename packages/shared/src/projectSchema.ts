@@ -57,12 +57,56 @@ const fieldBase = {
   unique: z.boolean(),
 };
 
+const stringValidationSchema = z
+  .strictObject({
+    minLength: z.number().int().min(0).optional(),
+    maxLength: z.number().int().min(0).optional(),
+    pattern: z
+      .string()
+      .refine(
+        (pattern) => {
+          try {
+            new RegExp(pattern);
+            return true;
+          } catch {
+            return false;
+          }
+        },
+        { message: 'pattern must be a valid regular expression' },
+      )
+      .optional(),
+  })
+  .refine(
+    ({ minLength, maxLength }) =>
+      minLength === undefined ||
+      maxLength === undefined ||
+      minLength <= maxLength,
+    {
+      message: 'minLength must be less than or equal to maxLength',
+      path: ['maxLength'],
+    },
+  );
+
+const numberValidationSchema = z
+  .strictObject({
+    min: z.number().optional(),
+    max: z.number().optional(),
+  })
+  .refine(
+    ({ min, max }) => min === undefined || max === undefined || min <= max,
+    {
+      message: 'min must be less than or equal to max',
+      path: ['max'],
+    },
+  );
+
 /**
  * A single field defined inside a model.
  *
  * @remarks
  * The shape depends on `type`: `defaultValue` must match the field type, and
- * only `enum` fields have `enumValues`. A `date` default is either `now` (the
+ * only `enum` fields have `enumValues`. String and number fields may also have
+ * type-specific validation rules. A `date` default is either `now` (the
  * creation date) or an ISO 8601 date-time. Unknown properties are rejected.
  */
 export const fieldSchema = z.discriminatedUnion('type', [
@@ -70,11 +114,13 @@ export const fieldSchema = z.discriminatedUnion('type', [
     ...fieldBase,
     type: z.literal('string'),
     defaultValue: z.string().max(projectLimits.defaultValueLength).optional(),
+    validation: stringValidationSchema.optional(),
   }),
   z.strictObject({
     ...fieldBase,
     type: z.literal('number'),
     defaultValue: z.number().optional(),
+    validation: numberValidationSchema.optional(),
   }),
   z.strictObject({
     ...fieldBase,
