@@ -62,11 +62,17 @@ export function createField(overrides: Partial<Omit<Field, 'id'>> = {}): Field {
  * This is the first editable form for the model block, allowing users to add,
  * remove and configure the fields that the generator will later consume.
  */
+const COMPLETE_NUMBER_PATTERN =
+  /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+
 export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
   const store = useProjectStore();
   const fields = data.model.fields;
   const hasValidationIssues = (data.validationIssues?.length ?? 0) > 0;
   const [numberDrafts, setNumberDrafts] = useState<Record<string, string>>({});
+  const [validationDrafts, setValidationDrafts] = useState<
+    Record<string, string>
+  >({});
   const [jsonDrafts, setJsonDrafts] = useState<Record<string, string>>({});
   const [jsonErrors, setJsonErrors] = useState<Record<string, string>>({});
   const [dateDrafts, setDateDrafts] = useState<Record<string, string>>({});
@@ -256,8 +262,7 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
     const value = numberDrafts[fieldId];
     if (value === undefined) return;
 
-    const isCompleteNumber =
-      /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value);
+    const isCompleteNumber = COMPLETE_NUMBER_PATTERN.test(value);
     if (isCompleteNumber) {
       const parsed = Number(value);
       if (Number.isFinite(parsed)) {
@@ -357,6 +362,33 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
     store.updateField(id, fieldId, {
       validation: Object.keys(validation).length > 0 ? validation : undefined,
     } as Partial<Field>);
+  }
+
+  function updateNumberValidationDraft(
+    fieldId: string,
+    key: 'min' | 'max',
+    value: string,
+  ) {
+    setValidationDrafts((drafts) => ({
+      ...drafts,
+      [`${fieldId}:${key}`]: value,
+    }));
+    if (value === '') {
+      updateNumberValidation(fieldId, key, undefined);
+    } else if (COMPLETE_NUMBER_PATTERN.test(value)) {
+      const parsed = Number(value);
+      if (Number.isFinite(parsed)) updateNumberValidation(fieldId, key, parsed);
+    }
+  }
+
+  function clearNumberValidationDraft(fieldId: string, key: 'min' | 'max') {
+    setValidationDrafts((drafts) =>
+      Object.fromEntries(
+        Object.entries(drafts).filter(
+          ([draftKey]) => draftKey !== `${fieldId}:${key}`,
+        ),
+      ),
+    );
   }
 
   return (
@@ -802,18 +834,21 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                         <span>Minimum value</span>
                         <input
                           className="nodrag"
-                          type="number"
+                          inputMode="decimal"
                           aria-label="Minimum value"
-                          step="any"
-                          value={field.validation?.min ?? ''}
+                          value={
+                            validationDrafts[`${field.id}:min`] ??
+                            String(field.validation?.min ?? '')
+                          }
                           onChange={(event) =>
-                            updateNumberValidation(
+                            updateNumberValidationDraft(
                               field.id,
                               'min',
-                              event.target.value === ''
-                                ? undefined
-                                : Number(event.target.value),
+                              event.target.value,
                             )
+                          }
+                          onBlur={() =>
+                            clearNumberValidationDraft(field.id, 'min')
                           }
                           style={{ padding: '6px 8px' }}
                         />
@@ -828,18 +863,21 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                         <span>Maximum value</span>
                         <input
                           className="nodrag"
-                          type="number"
+                          inputMode="decimal"
                           aria-label="Maximum value"
-                          step="any"
-                          value={field.validation?.max ?? ''}
+                          value={
+                            validationDrafts[`${field.id}:max`] ??
+                            String(field.validation?.max ?? '')
+                          }
                           onChange={(event) =>
-                            updateNumberValidation(
+                            updateNumberValidationDraft(
                               field.id,
                               'max',
-                              event.target.value === ''
-                                ? undefined
-                                : Number(event.target.value),
+                              event.target.value,
                             )
+                          }
+                          onBlur={() =>
+                            clearNumberValidationDraft(field.id, 'max')
                           }
                           style={{ padding: '6px 8px' }}
                         />

@@ -124,6 +124,41 @@ describe('ModelBlock', () => {
     });
   });
 
+  it('keeps decimal validation values while they are typed', async () => {
+    const user = userEvent.setup();
+    const { store } = renderModelBlock([
+      {
+        id: 'field-price',
+        name: 'price',
+        type: 'number',
+        required: false,
+        unique: false,
+      },
+    ]);
+    const minimum = screen.getByLabelText('Minimum value');
+    const maximum = screen.getByLabelText('Maximum value');
+
+    await user.type(minimum, '2.');
+    expect(minimum).toHaveValue('2.');
+    await user.type(minimum, '5');
+    await user.type(maximum, '10.75');
+    await user.tab();
+
+    expect(minimum).toHaveValue('2.5');
+    expect(maximum).toHaveValue('10.75');
+    expect(store.getSnapshot().models[0].fields[0]).toMatchObject({
+      validation: { min: 2.5, max: 10.75 },
+    });
+
+    await user.clear(minimum);
+    expect(store.getSnapshot().models[0].fields[0]).toMatchObject({
+      validation: { max: 10.75 },
+    });
+    expect(store.getSnapshot().models[0].fields[0]).not.toHaveProperty(
+      'validation.min',
+    );
+  });
+
   it('renders the field names when a model has fields', () => {
     renderModelBlock([
       {
