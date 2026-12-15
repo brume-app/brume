@@ -14,7 +14,7 @@ import {
   type Connection,
   type OnBeforeDelete,
 } from '@xyflow/react';
-import type { Relation } from '@brume/shared';
+import type { Project, Relation } from '@brume/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import '@xyflow/react/dist/style.css';
 import { validate } from '@brume/generator/validate';
@@ -91,6 +91,7 @@ function CanvasContent() {
   const [modelSearch, setModelSearch] = useState('');
   const pointerDraggingNodeIds = useRef(new Set<string>());
   const deletingModelIds = useRef(new Set<string>());
+  const deletingRelationIds = useRef(new Set<string>());
   const query = modelSearch.trim().toLowerCase();
   const searchResults = query
     ? nodes.filter((node) => node.data.model.name.toLowerCase().includes(query))
@@ -99,9 +100,22 @@ function CanvasContent() {
   const handleBeforeDelete: OnBeforeDelete<
     ModelNode,
     RelationEdgeModel
-  > = async ({ nodes: nodesToDelete }) => {
+  > = async ({ nodes: nodesToDelete, edges: edgesToDelete = [] }) => {
+    const modelIds = new Set<string>();
     for (const node of nodesToDelete) {
       deletingModelIds.current.add(node.id);
+      modelIds.add(node.id);
+    }
+    const relationIds: string[] = [];
+    for (const edge of edgesToDelete) {
+      deletingRelationIds.current.add(edge.id);
+      const relation = project.relations.find(({ id }) => id === edge.id);
+      if (shouldDeleteRelationIndependently(relation, modelIds)) {
+        relationIds.push(edge.id);
+      }
+    }
+    if (modelIds.size > 0 || relationIds.length > 0) {
+      store.deleteModelsAndRelations([...modelIds], relationIds);
     }
     return true;
   };
@@ -255,7 +269,6 @@ function CanvasContent() {
     for (const change of nodeChanges) {
       if (change.type === 'remove') {
         pointerDraggingNodeIds.current.delete(change.id);
-        store.deleteModel(change.id);
         deletingModelIds.current.delete(change.id);
       } else if (change.type === 'position') {
         if (change.dragging === true) {
@@ -275,6 +288,10 @@ function CanvasContent() {
     setEdges((currentEdges) => changes.applyTo(currentEdges));
     for (const change of changes.toArray()) {
       if (change.type !== 'remove') continue;
+      if (deletingRelationIds.current.has(change.id)) {
+        deletingRelationIds.current.delete(change.id);
+        continue;
+      }
 
       const relation = project.relations.find(({ id }) => id === change.id);
       if (
@@ -311,9 +328,8 @@ function CanvasContent() {
   function handleShortcuts(event: KeyboardEvent) {
     const target = event.target;
     if (
-      target instanceof HTMLInputElement ||
       target instanceof HTMLTextAreaElement ||
-      target instanceof HTMLSelectElement ||
+      (target instanceof HTMLInputElement && target.type !== 'checkbox') ||
       (target instanceof HTMLElement && target.isContentEditable)
     ) {
       return;
@@ -460,9 +476,10 @@ function CanvasContent() {
  * fills its container and renders nothing if that container has no
  * height.
  *
+ * @param initialProject - Optional project to seed the canvas; defaults to an empty project.
  */
-export function Canvas() {
-  const [store] = useState(() => new ProjectStore());
+export function Canvas({ initialProject }: { initialProject?: Project }) {
+  const [store] = useState(() => new ProjectStore(initialProject));
 
   return (
     <ProjectStoreContext.Provider value={store}>
