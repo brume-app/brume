@@ -1,4 +1,4 @@
-import { blogProject } from '@brume/shared/fixtures';
+import { blogProject, shopProject } from '@brume/shared/fixtures';
 import { modelSchema } from '@brume/shared';
 import { describe, expect, it } from 'vitest';
 import {
@@ -10,11 +10,29 @@ import {
 import { ProjectStore } from './projectStore';
 
 describe('deriveModelNodes', () => {
-  it('preserves fixture models in node data after loading the project store', () => {
-    const store = new ProjectStore(blogProject);
-    const nodes = deriveModelNodes(store.getSnapshot());
+  it.each([blogProject, shopProject])(
+    'preserves $name models in node data after loading the project store',
+    (project) => {
+      const store = new ProjectStore(project);
+      const nodes = deriveModelNodes(store.getSnapshot());
 
-    expect(nodes.map((node) => node.data.model)).toEqual(blogProject.models);
+      expect(nodes.map((node) => node.data.model)).toEqual(project.models);
+    },
+  );
+
+  it('uses the default position only for models without a layout entry', () => {
+    const layout = { ...blogProject.layout };
+    delete layout.post;
+
+    const nodes = deriveModelNodes({ ...blogProject, layout });
+
+    expect(nodes.find((node) => node.id === 'post')?.position).toEqual({
+      x: 80,
+      y: 80,
+    });
+    expect(nodes.find((node) => node.id === 'user')?.position).toEqual(
+      layout.user,
+    );
   });
 
   it('keeps new and updated models in the shared exchange format', () => {
