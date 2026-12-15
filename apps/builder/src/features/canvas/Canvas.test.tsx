@@ -40,6 +40,117 @@ describe('Canvas', () => {
     );
   });
 
+  it('deletes a linked model and restores it with its relation in one undo', async () => {
+    const user = userEvent.setup();
+    render(
+      <Canvas
+        initialProject={{
+          version: 1,
+          name: 'Linked',
+          models: [
+            { id: 'model-1', name: 'User', fields: [] },
+            { id: 'model-2', name: 'Post', fields: [] },
+          ],
+          relations: [
+            {
+              id: 'relation-1',
+              from: 'model-1',
+              to: 'model-2',
+              kind: 'one-to-many',
+            },
+          ],
+          layout: {
+            'model-1': { x: 0, y: 0 },
+            'model-2': { x: 320, y: 0 },
+          },
+        }}
+      />,
+    );
+
+    expect(screen.getByDisplayValue('User')).toBeInTheDocument();
+    expect(
+      screen.getByRole('combobox', { name: 'Relation type' }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('rf__node-model-1'));
+    fireEvent.keyDown(document.body, { key: 'Backspace', code: 'Backspace' });
+
+    await waitFor(() =>
+      expect(screen.queryByDisplayValue('User')).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.queryByRole('combobox', { name: 'Relation type' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByDisplayValue('Post')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+
+    await waitFor(() =>
+      expect(screen.getByDisplayValue('User')).toBeInTheDocument(),
+    );
+    expect(
+      screen.getByRole('combobox', { name: 'Relation type' }),
+    ).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Post')).toBeInTheDocument();
+  });
+
+  it('undoes and redoes with Ctrl/Cmd+Z while focus is on a checkbox or select', async () => {
+    const user = userEvent.setup();
+    render(<Canvas />);
+    await user.click(screen.getByRole('button', { name: 'Model' }));
+
+    const required = screen.getByRole('checkbox', { name: 'Required' });
+    await user.click(required);
+    expect(required).toBeChecked();
+    required.focus();
+    fireEvent.keyDown(required, { key: 'z', ctrlKey: true });
+    await waitFor(() => expect(required).not.toBeChecked());
+    fireEvent.keyDown(required, { key: 'z', ctrlKey: true, shiftKey: true });
+    await waitFor(() => expect(required).toBeChecked());
+
+    const fieldType = screen.getByRole('combobox', { name: 'Field type' });
+    await user.selectOptions(fieldType, 'number');
+    expect(fieldType).toHaveValue('number');
+    fieldType.focus();
+    fireEvent.keyDown(fieldType, { key: 'z', ctrlKey: true });
+    await waitFor(() => expect(fieldType).toHaveValue('string'));
+  });
+
+  it('ignores undo shortcuts in text inputs, textareas and contentEditable elements', async () => {
+    const user = userEvent.setup();
+    render(<Canvas />);
+    await user.click(screen.getByRole('button', { name: 'Model' }));
+
+    const nameInput = screen.getByRole('textbox', { name: 'Model name' });
+    nameInput.focus();
+    fireEvent.keyDown(nameInput, { key: 'z', ctrlKey: true });
+    expect(
+      screen.getByRole('textbox', { name: 'Model name' }),
+    ).toBeInTheDocument();
+
+    const textarea = document.createElement('textarea');
+    document.body.appendChild(textarea);
+    textarea.focus();
+    fireEvent.keyDown(textarea, { key: 'z', ctrlKey: true });
+    document.body.removeChild(textarea);
+    expect(
+      screen.getByRole('textbox', { name: 'Model name' }),
+    ).toBeInTheDocument();
+
+    const editable = document.createElement('div');
+    editable.contentEditable = 'true';
+    // jsdom does not derive isContentEditable from the contentEditable attribute.
+    Object.defineProperty(editable, 'isContentEditable', { value: true });
+    editable.tabIndex = 0;
+    document.body.appendChild(editable);
+    editable.focus();
+    fireEvent.keyDown(editable, { key: 'z', ctrlKey: true });
+    document.body.removeChild(editable);
+    expect(
+      screen.getByRole('textbox', { name: 'Model name' }),
+    ).toBeInTheDocument();
+  });
+
   it('does not remove a relation separately when a linked model is being removed', () => {
     const relation = {
       id: 'relation-1',

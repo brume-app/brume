@@ -149,22 +149,44 @@ export class ProjectStore {
    * @param modelId - Id of the model to delete.
    */
   deleteModel(modelId: string) {
+    this.transactUndoable(() => this.removeModel(modelId));
+  }
+
+  /**
+   * Deletes models and relations as a single undo step.
+   *
+   * @param modelIds - Ids of the models to delete.
+   * @param relationIds - Ids of the relations to delete.
+   */
+  deleteModelsAndRelations(
+    modelIds: readonly string[],
+    relationIds: readonly string[],
+  ) {
     this.transactUndoable(() => {
-      const index = this.findModelIndex(modelId);
-      if (index !== -1) {
-        this.models.delete(index, 1);
+      for (const modelId of modelIds) {
+        this.removeModel(modelId);
       }
-      this.layout.delete(modelId);
-      for (let index = this.relations.length - 1; index >= 0; index -= 1) {
-        const relation = this.relations.get(index);
-        if (
-          relation?.get('from') === modelId ||
-          relation?.get('to') === modelId
-        ) {
-          this.relations.delete(index, 1);
-        }
+      for (const relationId of relationIds) {
+        this.removeRelation(relationId);
       }
     });
+  }
+
+  private removeModel(modelId: string) {
+    const index = this.findModelIndex(modelId);
+    if (index !== -1) {
+      this.models.delete(index, 1);
+    }
+    this.layout.delete(modelId);
+    for (let index = this.relations.length - 1; index >= 0; index -= 1) {
+      const relation = this.relations.get(index);
+      if (
+        relation?.get('from') === modelId ||
+        relation?.get('to') === modelId
+      ) {
+        this.relations.delete(index, 1);
+      }
+    }
   }
 
   /**
@@ -336,14 +358,16 @@ export class ProjectStore {
    * @param relationId - Id of the relation to remove.
    */
   deleteRelation(relationId: string) {
-    this.transactUndoable(() => {
-      for (let index = 0; index < this.relations.length; index += 1) {
-        if (this.relations.get(index)?.get('id') === relationId) {
-          this.relations.delete(index, 1);
-          break;
-        }
+    this.transactUndoable(() => this.removeRelation(relationId));
+  }
+
+  private removeRelation(relationId: string) {
+    for (let index = 0; index < this.relations.length; index += 1) {
+      if (this.relations.get(index)?.get('id') === relationId) {
+        this.relations.delete(index, 1);
+        break;
       }
-    });
+    }
   }
 
   /**

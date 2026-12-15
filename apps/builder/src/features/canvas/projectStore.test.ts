@@ -257,6 +257,60 @@ describe('ProjectStore', () => {
     expect(store.getSnapshot().relations).toEqual([testRelation]);
   });
 
+  it('deletes multiple models and relations as one undo step', () => {
+    const store = new ProjectStore({
+      version: 1,
+      name: 'Test',
+      models: [
+        { id: 'model-1', name: 'User', fields: [] },
+        { id: 'model-2', name: 'Post', fields: [] },
+        { id: 'model-3', name: 'Comment', fields: [] },
+        { id: 'model-4', name: 'Tag', fields: [] },
+      ],
+      relations: [
+        {
+          id: 'relation-1',
+          from: 'model-1',
+          to: 'model-2',
+          kind: 'one-to-many',
+        },
+        {
+          id: 'relation-2',
+          from: 'model-3',
+          to: 'model-4',
+          kind: 'one-to-many',
+        },
+      ],
+      layout: {
+        'model-1': { x: 0, y: 0 },
+        'model-2': { x: 100, y: 0 },
+      },
+    });
+
+    store.deleteModelsAndRelations(['model-1', 'model-2'], ['relation-2']);
+
+    expect(store.getSnapshot().models.map((model) => model.id)).toEqual([
+      'model-3',
+      'model-4',
+    ]);
+    expect(store.getSnapshot().relations).toEqual([]);
+    expect(store.getSnapshot().layout).toEqual({});
+
+    store.undo();
+
+    expect(store.getSnapshot().models.map((model) => model.id)).toEqual([
+      'model-1',
+      'model-2',
+      'model-3',
+      'model-4',
+    ]);
+    expect(store.getSnapshot().relations).toHaveLength(2);
+    expect(store.getSnapshot().layout).toEqual({
+      'model-1': { x: 0, y: 0 },
+      'model-2': { x: 100, y: 0 },
+    });
+  });
+
   it('loads a project outside undo history', () => {
     const store = createStore();
     store.load({
