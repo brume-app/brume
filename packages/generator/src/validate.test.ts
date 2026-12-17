@@ -280,6 +280,45 @@ describe('validate default values', () => {
 
     expect(validate(project)).toEqual([]);
   });
+
+  /** The blog sample with a default on `Post.publishedAt`. */
+  const publishedAtDefault = (defaultValue: string) =>
+    variant(blogProject, (copy) => {
+      copy.models[1].fields[3] = {
+        id: 'post-published-at',
+        name: 'publishedAt',
+        type: 'date',
+        required: false,
+        unique: false,
+        defaultValue,
+      };
+    });
+
+  it.each([
+    ['4', '2026-01-01T00:00:00.1234Z'],
+    ['6', '2026-01-01T00:00:00.123456Z'],
+    ['9', '2026-01-01T00:00:00.123456789Z'],
+  ])(
+    'reports a date default with %s decimals on the seconds',
+    (_count, defaultValue) => {
+      expect(validate(publishedAtDefault(defaultValue))).toEqual([
+        {
+          path: ['models', 1, 'fields', 3, 'defaultValue'],
+          message:
+            'The default value has more than 3 decimals on the seconds, but the database only keeps milliseconds',
+        },
+      ]);
+    },
+  );
+
+  it.each([
+    'now',
+    '2026-01-01T00:00:00Z',
+    '2026-01-01T00:00:00.1Z',
+    '2026-01-01T00:00:00.123Z',
+  ])('accepts the date default %s', (defaultValue) => {
+    expect(validate(publishedAtDefault(defaultValue))).toEqual([]);
+  });
 });
 
 describe('validate model and enum names', () => {

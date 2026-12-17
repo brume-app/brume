@@ -61,6 +61,8 @@ interface LinkedRelation {
  * - A string or JSON default, keys included, with a NUL character, which
  *   PostgreSQL cannot store, or a broken Unicode character (an unpaired
  *   surrogate), which Prisma rejects.
+ * - A date default with more than 3 decimals on the seconds: Prisma stores
+ *   dates as `timestamp(3)`, so PostgreSQL would only keep the milliseconds.
  * - Two model names that are equal ignoring case (`User` and `user` both give
  *   `prisma.user`), or a generated enum named exactly like a model or another
  *   enum. Enums get no client delegate, so case alone does not make them clash.
@@ -171,9 +173,22 @@ function unstorableDefaults(project: Project): GenerationIssue[] {
       if (field.defaultValue === undefined) return [];
       if (field.type === 'string') return textIssues(field.defaultValue, path);
       if (field.type === 'json') return jsonIssues(field.defaultValue, path);
+      if (field.type === 'date') return dateIssues(field.defaultValue, path);
       return [];
     }),
   );
+}
+
+/** Checks that a date default fits the milliseconds PostgreSQL keeps. */
+function dateIssues(value: string, path: Path): GenerationIssue[] {
+  return /\.\d{4,}Z$/.test(value)
+    ? [
+        issue(
+          path,
+          'The default value has more than 3 decimals on the seconds, but the database only keeps milliseconds',
+        ),
+      ]
+    : [];
 }
 
 /** Checks every string of a JSON value, object keys included. */
