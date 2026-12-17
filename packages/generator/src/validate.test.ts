@@ -297,6 +297,8 @@ describe('validate default values', () => {
   it.each([
     ['4', '2026-01-01T00:00:00.1234Z'],
     ['6', '2026-01-01T00:00:00.123456Z'],
+    // Rejected too: the rule counts the decimals, not their value.
+    ['6 zero-padded', '2026-01-01T00:00:00.123000Z'],
     ['9', '2026-01-01T00:00:00.123456789Z'],
   ])(
     'reports a date default with %s decimals on the seconds',
