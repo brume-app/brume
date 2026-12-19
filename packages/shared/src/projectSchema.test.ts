@@ -38,37 +38,26 @@ describe('projectSchema', () => {
     ).toBe(false);
   });
 
-  it.each([true, false])('accepts softDelete set to %s on a model', (value) => {
-    expect(
-      modelSchema.safeParse({
-        id: 'model-1',
-        name: 'User',
-        fields: [],
-        softDelete: value,
-      }).success,
-    ).toBe(true);
-  });
-
-  it('accepts a model without softDelete', () => {
-    expect(
-      modelSchema.safeParse({ id: 'model-1', name: 'User', fields: [] })
-        .success,
-    ).toBe(true);
-  });
-
-  it('rejects a non-boolean softDelete value', () => {
-    expect(
-      modelSchema.safeParse({
-        id: 'model-1',
-        name: 'User',
-        fields: [],
-        softDelete: 'true',
-      }).success,
-    ).toBe(false);
-  });
-
   it('accepts version 1 projects without softDelete', () => {
+    expect(blogProject.models.some((model) => 'softDelete' in model)).toBe(
+      false,
+    );
     expect(projectSchema.safeParse(blogProject).success).toBe(true);
+  });
+
+  it('accepts a project with softDelete on a model', () => {
+    const project = {
+      ...blogProject,
+      models: blogProject.models.map((model) => ({
+        ...model,
+        softDelete: true,
+      })),
+    };
+
+    const result = projectSchema.safeParse(project);
+
+    expect(result.success).toBe(true);
+    expect(result.data?.models.every((model) => model.softDelete)).toBe(true);
   });
 
   const sizeCases: [string, number, (size: number) => object][] = [
@@ -146,6 +135,37 @@ describe('projectSchema', () => {
     expect(
       projectSchema.safeParse({ ...blogProject, ...changes(limit + 1) })
         .success,
+    ).toBe(false);
+  });
+});
+
+describe('modelSchema', () => {
+  it.each([true, false])('accepts softDelete set to %s on a model', (value) => {
+    expect(
+      modelSchema.safeParse({
+        id: 'model-1',
+        name: 'User',
+        fields: [],
+        softDelete: value,
+      }).success,
+    ).toBe(true);
+  });
+
+  it('accepts a model without softDelete', () => {
+    expect(
+      modelSchema.safeParse({ id: 'model-1', name: 'User', fields: [] })
+        .success,
+    ).toBe(true);
+  });
+
+  it('rejects a non-boolean softDelete value', () => {
+    expect(
+      modelSchema.safeParse({
+        id: 'model-1',
+        name: 'User',
+        fields: [],
+        softDelete: 'true',
+      }).success,
     ).toBe(false);
   });
 });
