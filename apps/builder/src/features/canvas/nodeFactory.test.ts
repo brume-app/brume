@@ -5,7 +5,6 @@ import {
   arrangeModelNodes,
   createModelNode,
   deriveModelNodes,
-  nextModelPosition,
 } from './nodeFactory';
 import { ProjectStore } from './projectStore';
 
@@ -40,7 +39,7 @@ describe('deriveModelNodes', () => {
     });
   });
 
-  it('uses measured row heights for arrangement and subsequent models', () => {
+  it('uses measured row heights for arrangement', () => {
     const nodes = deriveModelNodes({
       version: 1,
       name: 'Canvas',
@@ -56,7 +55,7 @@ describe('deriveModelNodes', () => {
     );
     const arranged = arrangeModelNodes(nodes);
 
+    expect(arranged[0].position).toEqual({ x: 210, y: 310 });
     expect(arranged[3].position).toEqual({ x: 80, y: 588 });
-    expect(nextModelPosition(nodes)).toEqual({ x: 440, y: 588 });
   });
 });

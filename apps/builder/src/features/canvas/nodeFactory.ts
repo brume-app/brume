@@ -59,19 +59,36 @@ export function arrangeModelNodes(nodes: ModelNode[]): ModelNode[] {
   const sortedNodes = sortModelNodes(nodes);
   return sortedNodes.map((node, index) => ({
     ...node,
+    // React Flow positions centers. Keep the top-left of each block on the grid.
     position: {
-      x: GRID_START + (index % GRID_COLUMNS) * GRID_COLUMN_WIDTH,
-      y: gridRowTop(sortedNodes, Math.floor(index / GRID_COLUMNS)),
+      x:
+        GRID_START +
+        (index % GRID_COLUMNS) * GRID_COLUMN_WIDTH +
+        (node.measured?.width ?? 0) / 2,
+      y:
+        gridRowTop(sortedNodes, Math.floor(index / GRID_COLUMNS)) +
+        (node.measured?.height ?? 0) / 2,
     },
   }));
 }
 
-/** Returns the next non-overlapping model position after alphabetical layout. */
-export function nextModelPosition(nodes: readonly ModelNode[]): XYPosition {
-  const sortedNodes = sortModelNodes(nodes);
-  const index = sortedNodes.length;
-  return {
-    x: GRID_START + (index % GRID_COLUMNS) * GRID_COLUMN_WIDTH,
-    y: gridRowTop(sortedNodes, Math.floor(index / GRID_COLUMNS)),
-  };
+/** Cascades repeated clicks near the viewport center instead of stacking them. */
+export function nextModelPosition(
+  nodes: readonly ModelNode[],
+  center: XYPosition,
+  step: number,
+): XYPosition {
+  const position = { ...center };
+  for (let i = 0; i < nodes.length; i++) {
+    const occupied = nodes.some(
+      ({ position: other }) =>
+        Math.abs(other.x - position.x) < step / 2 &&
+        Math.abs(other.y - position.y) < step / 2,
+    );
+    if (!occupied) break;
+
+    position.x += step;
+    position.y += step;
+  }
+  return position;
 }

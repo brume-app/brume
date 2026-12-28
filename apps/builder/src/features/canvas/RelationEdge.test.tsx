@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import {
+  MarkerType,
   ReactFlow,
   ReactFlowProvider,
   useEdgesState,
@@ -28,6 +29,7 @@ function RelationHarness({
       source: 'model-1',
       target: 'model-2',
       type: 'relation',
+      markerEnd: { type: MarkerType.ArrowClosed },
       data: { kind: 'one-to-many', validationIssues },
     },
   ]);
@@ -125,6 +127,10 @@ describe('createRelationEdge', () => {
     const relationType = await screen.findByRole('combobox', {
       name: 'Relation type',
     });
+    expect(document.querySelector('.react-flow__edge-path')).toHaveAttribute(
+      'marker-end',
+      expect.stringContaining('url('),
+    );
     await user.selectOptions(relationType, 'many-to-many');
 
     expect(store.getSnapshot().relations[0].kind).toBe('many-to-many');

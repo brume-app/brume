@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { BLOCK_DRAG_TYPE } from './BlockPalette';
 import { Canvas, shouldDeleteRelationIndependently } from './Canvas';
 import { arrangeModelNodes, deriveModelNodes } from './nodeFactory';
 
@@ -24,6 +25,60 @@ describe('Canvas', () => {
     expect(screen.getByLabelText('Model name')).toHaveValue('NewModel');
     expect(screen.getByDisplayValue('name')).toBeInTheDocument();
     expect(screen.queryByDisplayValue('id')).not.toBeInTheDocument();
+  });
+
+  it('centers a click in the canvas and offsets repeated clicks', async () => {
+    const user = userEvent.setup();
+    render(<Canvas />);
+    const canvas = screen.getByTestId('canvas-drop-zone');
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 800, 600),
+    );
+    const button = screen.getByRole('button', { name: 'Model' });
+
+    await user.click(button);
+    await user.click(button);
+    await user.click(button);
+
+    const blocks = screen.getAllByTestId(/^rf__node-/);
+    expect(blocks).toHaveLength(3);
+    // React Flow measures each node as 1 by 1 in the test environment.
+    expect(blocks[0].style.transform).toBe('translate(399.5px, 299.5px)');
+    expect(new Set(blocks.map((block) => block.style.transform)).size).toBe(3);
+    const fields = screen.getAllByLabelText('Field name');
+    expect(fields).toHaveLength(3);
+    for (const field of fields) expect(field).toHaveValue('name');
+  });
+
+  it.each(['text/plain', 'Files'])('does not accept %s drags', (type) => {
+    render(<Canvas />);
+    const dataTransfer = { types: [type], dropEffect: 'none' };
+    expect(
+      fireEvent.dragOver(screen.getByTestId('canvas-drop-zone'), {
+        dataTransfer,
+      }),
+    ).toBe(true);
+    expect(dataTransfer.dropEffect).toBe('none');
+  });
+
+  it('accepts a model over the canvas but not over the palette', () => {
+    render(<Canvas />);
+    const dataTransfer = {
+      types: [BLOCK_DRAG_TYPE],
+      getData: () => 'model',
+      dropEffect: 'none',
+    };
+    const palette = screen.getByText('Backend blocks');
+
+    expect(fireEvent.dragOver(palette, { dataTransfer })).toBe(true);
+    fireEvent.drop(palette, { dataTransfer });
+    expect(screen.queryByLabelText('Model name')).not.toBeInTheDocument();
+    expect(
+      fireEvent.dragOver(screen.getByTestId('canvas-drop-zone'), {
+        dataTransfer,
+      }),
+    ).toBe(false);
+    expect(dataTransfer.dropEffect).toBe('copy');
   });
 
   it('deletes a selected model block with Backspace', async () => {

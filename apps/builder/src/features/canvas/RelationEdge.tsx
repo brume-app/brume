@@ -53,6 +53,7 @@ const relationOptions: Array<{ label: string; value: RelationKind }> = [
 /** Renders a relation with an editable cardinality selector. */
 export function RelationEdge({
   id,
+  markerEnd,
   sourceX,
   sourceY,
   sourcePosition,
@@ -82,6 +83,7 @@ export function RelationEdge({
       <BaseEdge
         id={id}
         path={edgePath}
+        markerEnd={markerEnd}
         style={
           validationIssues.length > 0
             ? { stroke: '#dc2626', strokeWidth: 2 }

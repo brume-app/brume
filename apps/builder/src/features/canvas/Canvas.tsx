@@ -1,6 +1,7 @@
 import {
   Background,
   Controls,
+  MarkerType,
   MiniMap,
   Panel,
   ReactFlow,
@@ -9,6 +10,7 @@ import {
   useNodesState,
   useReactFlow,
   type NodeChangeset,
+  type NodeOrigin,
   type EdgeChangeset,
   type XYPosition,
   type Connection,
@@ -40,6 +42,7 @@ import {
   useProjectStore,
 } from './projectStoreContext';
 
+const modelOrigin: NodeOrigin = [0.5, 0.5];
 const nodeTypes = { model: ModelBlock };
 const edgeTypes = { relation: RelationEdge };
 
@@ -64,7 +67,8 @@ export function shouldDeleteRelationIndependently(
 function CanvasContent() {
   const store = useProjectStore();
   const project = useProjectSnapshot(store);
-  const { screenToFlowPosition, fitView } = useReactFlow<ModelNode>();
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const { screenToFlowPosition, getZoom, fitView } = useReactFlow<ModelNode>();
   const projectNodes = useMemo<ModelNode[]>(
     () => deriveModelNodes(project),
     [project],
@@ -82,6 +86,12 @@ function CanvasContent() {
           source: relation.from,
           target: relation.to,
           type: 'relation',
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            width: 24,
+            height: 24,
+            color: '#475569',
+          },
           data: { kind: relation.kind },
         })),
     [project],
@@ -207,6 +217,7 @@ function CanvasContent() {
   }
 
   function handleDragOver(event: React.DragEvent<HTMLDivElement>) {
+    if (!event.dataTransfer.types.includes(BLOCK_DRAG_TYPE)) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = 'copy';
   }
@@ -216,12 +227,20 @@ function CanvasContent() {
   }
 
   function handleCreateBlock(type: 'model') {
-    if (type !== 'model') {
-      return;
-    }
+    if (type !== 'model' || !canvasRef.current) return;
 
-    const position = nextModelPosition(nodes);
-    store.addModel(createModelNode(position), position);
+    const { left, top, width, height } =
+      canvasRef.current.getBoundingClientRect();
+    const center = screenToFlowPosition({
+      x: left + width / 2,
+      y: top + height / 2,
+    });
+    // Keep the cascade inside the viewport even if every model is stacked.
+    const step = Math.min(
+      40,
+      Math.min(width, height) / (2 * (nodes.length + 1)),
+    );
+    addModelNode(nextModelPosition(nodes, center, step / getZoom()));
   }
 
   function handleArrangeModels() {
@@ -236,11 +255,11 @@ function CanvasContent() {
   }
 
   function handleDrop(event: React.DragEvent<HTMLDivElement>) {
-    event.preventDefault();
     if (event.dataTransfer.getData(BLOCK_DRAG_TYPE) !== 'model') {
       return;
     }
 
+    event.preventDefault();
     addModelNode(
       screenToFlowPosition({
         x: Number.isFinite(event.clientX) ? event.clientX : 320,
@@ -332,12 +351,14 @@ function CanvasContent() {
 
   return (
     <div
+      ref={canvasRef}
       data-testid="canvas-drop-zone"
       onDragOver={handleDragOver}
       onDrop={handleDrop}
       style={{ width: '100%', height: '100%' }}
     >
       <ReactFlow
+        nodeOrigin={modelOrigin}
         nodes={nodes}
         onNodesChange={handleNodesChange}
         onBeforeDelete={handleBeforeDelete}

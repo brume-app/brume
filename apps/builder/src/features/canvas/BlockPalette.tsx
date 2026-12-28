@@ -21,6 +21,8 @@ export function BlockPalette({ onCreateBlock }: BlockPaletteProps) {
 
   return (
     <div
+      onDragOver={(event) => event.stopPropagation()}
+      onDrop={(event) => event.stopPropagation()}
       style={{
         display: 'grid',
         gap: '8px',
