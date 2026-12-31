@@ -33,6 +33,11 @@ describe('Canvas validation feedback', () => {
     const addModelButton = screen.getByRole('button', { name: 'Model' });
     await user.click(addModelButton);
     await user.click(addModelButton);
+    const modelNames = screen.getAllByRole('textbox', { name: 'Model name' });
+    expect(modelNames[0]).toHaveValue('NewModel');
+    expect(modelNames[1]).toHaveValue('NewModel2');
+    await user.clear(modelNames[1]);
+    await user.type(modelNames[1], 'NewModel');
 
     expect(
       await screen.findByRole('status', { name: 'Model validation errors' }),
