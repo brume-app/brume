@@ -17,9 +17,11 @@ import {
 import type { Relation } from '@brume/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import '@xyflow/react/dist/style.css';
-import { validate } from '@brume/generator/validate';
-import { projectSchema } from '@brume/shared';
-import { mapValidationIssuesToCanvas } from './validationIssues';
+import type { GenerationIssue } from '@brume/generator';
+import {
+  collectProjectValidationIssues,
+  mapValidationIssuesToCanvas,
+} from './validationIssues';
 import { ModelBlock, type ModelNode } from '../model-block/ModelBlock';
 import { BLOCK_DRAG_TYPE, BlockPalette } from './BlockPalette';
 import {
@@ -89,6 +91,8 @@ function CanvasContent() {
   const [nodes, setNodes] = useNodesState<ModelNode>(projectNodes);
   const [edges, setEdges] = useEdgesState<RelationEdgeModel>(projectEdges);
   const [modelSearch, setModelSearch] = useState('');
+  const [projectIssues, setProjectIssues] = useState<string[]>([]);
+  const lastGeneratorIssues = useRef<GenerationIssue[]>([]);
   const pointerDraggingNodeIds = useRef(new Set<string>());
   const deletingModelIds = useRef(new Set<string>());
   const query = modelSearch.trim().toLowerCase();
@@ -131,23 +135,13 @@ function CanvasContent() {
   }, [projectEdges, setEdges]);
 
   useEffect(() => {
-    const parsed = projectSchema.safeParse(project);
-    let issues;
-
-    if (parsed.success) {
-      issues = validate(parsed.data);
-    } else {
-      issues = parsed.error.issues.map((issue) => ({
-        path: issue.path.filter(
-          (segment): segment is string | number =>
-            typeof segment === 'string' || typeof segment === 'number',
-        ),
-        message: issue.message,
-      }));
-    }
-
+    const validation = collectProjectValidationIssues(
+      project,
+      lastGeneratorIssues.current,
+    );
+    lastGeneratorIssues.current = validation.generatorIssues;
     const targets = mapValidationIssuesToCanvas(
-      issues,
+      validation.issues,
       project.models,
       project.relations.map((relation) => ({
         id: relation.id,
@@ -155,6 +149,7 @@ function CanvasContent() {
         target: relation.to,
       })),
     );
+    setProjectIssues(targets.projectIssues);
 
     setNodes((currentNodes) =>
       currentNodes.map((node) => {
@@ -447,6 +442,28 @@ function CanvasContent() {
             <div>Delete selected: Backspace</div>
           </div>
         </Panel>
+        {projectIssues.length > 0 && (
+          <Panel position="bottom-right">
+            <div
+              role="status"
+              aria-label="Project validation errors"
+              style={{
+                maxWidth: '320px',
+                padding: '8px',
+                border: '1px solid #b91c1c',
+                background: 'white',
+                color: '#7f1d1d',
+              }}
+            >
+              <strong>Project issues</strong>
+              <ul style={{ margin: '4px 0 0', paddingLeft: '18px' }}>
+                {projectIssues.map((message, index) => (
+                  <li key={`${index}-${message}`}>{message}</li>
+                ))}
+              </ul>
+            </div>
+          </Panel>
+        )}
       </ReactFlow>
     </div>
   );
