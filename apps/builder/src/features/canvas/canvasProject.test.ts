@@ -35,4 +35,13 @@ describe('createModelNode', () => {
       expect.objectContaining({ path: ['models', 1, 'name'] }),
     );
   });
+
+  it('chooses an unused default model name', () => {
+    const model = createModelNode({ x: 80, y: 120 }, 'NewModel', [
+      'NewModel',
+      'NewModel2',
+    ]);
+
+    expect(model.name).toBe('NewModel3');
+  });
 });

@@ -233,6 +233,115 @@ describe('ModelBlock', () => {
     );
   });
 
+  it('keeps invalid number defaults visible with an error on blur', async () => {
+    const { store } = renderModelBlock([
+      {
+        id: 'field-number',
+        name: 'price',
+        type: 'number',
+        required: false,
+        unique: false,
+      },
+    ]);
+    const input = screen.getByLabelText('Field default');
+
+    fireEvent.change(input, { target: { value: '1,5' } });
+    fireEvent.blur(input);
+
+    expect(input).toHaveValue('1,5');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Enter a valid finite number.',
+    );
+    expect(store.getSnapshot().models[0].fields[0]).not.toHaveProperty(
+      'defaultValue',
+    );
+  });
+
+  it('keeps a rejected model name as a draft without writing it to the store', () => {
+    const { store } = renderModelBlock();
+    const input = screen.getByLabelText('Model name');
+
+    fireEvent.change(input, { target: { value: 'Renamed model' } });
+
+    expect(input).toHaveValue('Renamed model');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Use a valid identifier',
+    );
+    expect(store.getSnapshot().models[0].name).toBe('NewModel');
+
+    fireEvent.change(input, { target: { value: 'RenamedModel' } });
+    expect(store.getSnapshot().models[0].name).toBe('RenamedModel');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('removes an empty string default from the project', async () => {
+    const user = userEvent.setup();
+    const { store } = renderModelBlock([
+      {
+        id: 'field-string',
+        name: 'title',
+        type: 'string',
+        required: false,
+        unique: false,
+        defaultValue: 'Draft',
+      },
+    ]);
+    const input = screen.getByLabelText('Field default');
+
+    await user.clear(input);
+
+    expect(store.getSnapshot().models[0].fields[0]).not.toHaveProperty(
+      'defaultValue',
+    );
+  });
+
+  it('cancels a pending enum conversion without changing the field or undo history', async () => {
+    const user = userEvent.setup();
+    const originalField: Field = {
+      id: 'field-status',
+      name: 'status',
+      type: 'string',
+      required: false,
+      unique: false,
+      defaultValue: 'Draft',
+    };
+    const { store } = renderModelBlock([originalField]);
+    const fieldType = screen.getByLabelText('Field type');
+
+    await user.selectOptions(fieldType, 'enum');
+    await user.selectOptions(fieldType, 'string');
+    store.undo();
+
+    expect(store.getSnapshot().models[0].fields[0]).toEqual(originalField);
+  });
+
+  it.each(['1e400', '{"limit":1e400}'])(
+    'rejects non-finite JSON defaults such as %s',
+    (value) => {
+      const { store } = renderModelBlock([
+        {
+          id: 'field-json',
+          name: 'settings',
+          type: 'json',
+          required: false,
+          unique: false,
+        },
+      ]);
+      const input = screen.getByLabelText('Field default');
+
+      fireEvent.change(input, { target: { value } });
+      fireEvent.blur(input);
+
+      expect(input).toHaveValue(value);
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'JSON numbers must be finite.',
+      );
+      expect(store.getSnapshot().models[0].fields[0]).not.toHaveProperty(
+        'defaultValue',
+      );
+    },
+  );
+
   it('requires valid choices before converting a field to enum', async () => {
     const user = userEvent.setup();
     const { store } = renderModelBlock([
@@ -340,6 +449,89 @@ describe('ModelBlock', () => {
     fireEvent.blur(defaultInput);
     expect(getDateField()).toMatchObject({
       defaultValue: '2026-01-01T00:00:00Z',
+    });
+  });
+
+  it('saves a valid date default even while the model name is invalid', () => {
+    const { store } = renderModelBlock([
+      {
+        id: 'field-date',
+        name: 'createdAt',
+        type: 'date',
+        required: false,
+        unique: false,
+      },
+    ]);
+    fireEvent.change(screen.getByLabelText('Model name'), {
+      target: { value: 'Invalid name' },
+    });
+    const input = screen.getByLabelText('Field default');
+
+    fireEvent.change(input, { target: { value: 'now' } });
+    fireEvent.blur(input);
+
+    expect(store.getSnapshot().models[0].fields[0]).toMatchObject({
+      defaultValue: 'now',
+    });
+  });
+
+  it('clears a rejected date draft and error when undo changes its stored default', async () => {
+    const originalValue = '2026-01-01T00:00:00Z';
+    const { store } = renderModelBlock([
+      {
+        id: 'field-date',
+        name: 'createdAt',
+        type: 'date',
+        required: false,
+        unique: false,
+        defaultValue: originalValue,
+      },
+    ]);
+    const input = screen.getByLabelText('Field default');
+
+    fireEvent.change(input, { target: { value: 'tomorrow' } });
+    fireEvent.blur(input);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+
+    store.updateField('model-1', 'field-date', {
+      defaultValue: 'now',
+    } as Partial<Field>);
+    await waitFor(() => expect(input).toHaveValue('now'));
+    store.undo();
+
+    await waitFor(() => {
+      expect(input).toHaveValue(originalValue);
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
+
+  it('clears a rejected JSON draft and error when undo changes its stored default', async () => {
+    const originalValue = { enabled: true };
+    const { store } = renderModelBlock([
+      {
+        id: 'field-json',
+        name: 'settings',
+        type: 'json',
+        required: false,
+        unique: false,
+        defaultValue: originalValue,
+      },
+    ]);
+    const input = screen.getByLabelText('Field default');
+
+    fireEvent.change(input, { target: { value: '{invalid' } });
+    fireEvent.blur(input);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+
+    store.updateField('model-1', 'field-json', {
+      defaultValue: { enabled: false },
+    } as Partial<Field>);
+    await waitFor(() => expect(input).toHaveValue('{"enabled":false}'));
+    store.undo();
+
+    await waitFor(() => {
+      expect(input).toHaveValue('{"enabled":true}');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
   });
 

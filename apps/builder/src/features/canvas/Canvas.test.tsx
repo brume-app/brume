@@ -99,11 +99,11 @@ describe('Canvas', () => {
     await user.clear(screen.getByRole('textbox', { name: 'Model name' }));
     await user.type(
       screen.getByRole('textbox', { name: 'Model name' }),
-      'Renamed model',
+      'RenamedModel',
     );
 
     await waitFor(() =>
-      expect(screen.getByDisplayValue('Renamed model')).toBeInTheDocument(),
+      expect(screen.getByDisplayValue('RenamedModel')).toBeInTheDocument(),
     );
     expect(node.style.transform).toBe(movedTransform);
 

@@ -17,10 +17,18 @@ export function deriveModelNodes(project: Project): ModelNode[] {
 export function createModelNode(
   _position: XYPosition,
   name = 'NewModel',
+  existingNames: readonly string[] = [],
 ): Model {
+  let uniqueName = name;
+  let suffix = 2;
+  while (existingNames.includes(uniqueName)) {
+    uniqueName = `${name}${suffix}`;
+    suffix += 1;
+  }
+
   return {
     id: crypto.randomUUID(),
-    name,
+    name: uniqueName,
     fields: [createField({ name: 'name' })],
   };
 }

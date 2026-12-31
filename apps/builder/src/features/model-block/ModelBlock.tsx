@@ -7,7 +7,7 @@ import {
   type Model,
 } from '@brume/shared';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useProjectStore } from '../canvas/projectStoreContext';
 
 /** Supported field types for model fields. */
@@ -65,11 +65,23 @@ export function createField(overrides: Partial<Omit<Field, 'id'>> = {}): Field {
 const COMPLETE_NUMBER_PATTERN =
   /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 
+function hasFiniteJsonNumbers(value: unknown): boolean {
+  if (typeof value === 'number') return Number.isFinite(value);
+  if (Array.isArray(value)) return value.every(hasFiniteJsonNumbers);
+  if (value !== null && typeof value === 'object') {
+    return Object.values(value).every(hasFiniteJsonNumbers);
+  }
+  return true;
+}
+
 export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
   const store = useProjectStore();
   const fields = data.model.fields;
   const hasValidationIssues = (data.validationIssues?.length ?? 0) > 0;
+  const [modelNameDraft, setModelNameDraft] = useState<string | undefined>();
+  const [modelNameError, setModelNameError] = useState<string | undefined>();
   const [numberDrafts, setNumberDrafts] = useState<Record<string, string>>({});
+  const [numberErrors, setNumberErrors] = useState<Record<string, string>>({});
   const [validationDrafts, setValidationDrafts] = useState<
     Record<string, string>
   >({});
@@ -82,6 +94,56 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
   const [pendingEnumFields, setPendingEnumFields] = useState<
     Record<string, boolean>
   >({});
+  const storedDefaults = useRef<Map<string, string>>(new Map());
+
+  useEffect(() => {
+    const current = new Map<string, string>();
+    for (const field of fields) {
+      if (field.type === 'date') {
+        current.set(field.id, `date:${field.defaultValue ?? ''}`);
+      } else if (field.type === 'json') {
+        current.set(
+          field.id,
+          `json:${JSON.stringify(field.defaultValue) ?? ''}`,
+        );
+      }
+    }
+
+    const previous = storedDefaults.current;
+    const changed = new Set(
+      [...previous.keys()].filter(
+        (fieldId) => current.get(fieldId) !== previous.get(fieldId),
+      ),
+    );
+    for (const [fieldId, value] of current) {
+      if (previous.has(fieldId) && previous.get(fieldId) !== value) {
+        changed.add(fieldId);
+      }
+    }
+    if (changed.size > 0) {
+      setDateDrafts((drafts) =>
+        Object.fromEntries(
+          Object.entries(drafts).filter(([fieldId]) => !changed.has(fieldId)),
+        ),
+      );
+      setDateErrors((errors) =>
+        Object.fromEntries(
+          Object.entries(errors).filter(([fieldId]) => !changed.has(fieldId)),
+        ),
+      );
+      setJsonDrafts((drafts) =>
+        Object.fromEntries(
+          Object.entries(drafts).filter(([fieldId]) => !changed.has(fieldId)),
+        ),
+      );
+      setJsonErrors((errors) =>
+        Object.fromEntries(
+          Object.entries(errors).filter(([fieldId]) => !changed.has(fieldId)),
+        ),
+      );
+    }
+    storedDefaults.current = current;
+  }, [fields]);
 
   function addField() {
     store.addField(id, createField());
@@ -93,6 +155,21 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
 
   function updateField(fieldId: string, changes: Partial<Field>) {
     store.updateField(id, fieldId, changes);
+  }
+
+  function updateModelName(value: string) {
+    const result = identifierSchema.safeParse(value);
+    if (!result.success) {
+      setModelNameDraft(value);
+      setModelNameError(
+        `Use a valid identifier (letters, numbers, or underscores; max ${projectLimits.identifierLength} characters).`,
+      );
+      return;
+    }
+
+    setModelNameDraft(undefined);
+    setModelNameError(undefined);
+    store.updateModel(id, { name: value });
   }
 
   function clearNumberDraft(fieldId: string) {
@@ -225,6 +302,11 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
   function updateDefaultValue(field: Field, value: string) {
     if (field.type === 'number') {
       setNumberDrafts((drafts) => ({ ...drafts, [field.id]: value }));
+      setNumberErrors((errors) =>
+        Object.fromEntries(
+          Object.entries(errors).filter(([key]) => key !== field.id),
+        ),
+      );
       if (value === '') {
         updateField(field.id, { defaultValue: undefined } as Partial<Field>);
       }
@@ -233,7 +315,9 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
         defaultValue: value === 'unset' ? undefined : value === 'true',
       } as Partial<Field>);
     } else if (field.type === 'string') {
-      updateField(field.id, { defaultValue: value } as Partial<Field>);
+      updateField(field.id, {
+        defaultValue: value === '' ? undefined : value,
+      } as Partial<Field>);
     } else if (field.type === 'enum') {
       updateField(field.id, {
         defaultValue: value === '' ? undefined : value,
@@ -261,18 +345,36 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
   function commitNumberDraft(fieldId: string) {
     const value = numberDrafts[fieldId];
     if (value === undefined) return;
+    if (value === '') {
+      clearNumberDraft(fieldId);
+      setNumberErrors((errors) =>
+        Object.fromEntries(
+          Object.entries(errors).filter(([key]) => key !== fieldId),
+        ),
+      );
+      updateField(fieldId, { defaultValue: undefined } as Partial<Field>);
+      return;
+    }
 
     const isCompleteNumber = COMPLETE_NUMBER_PATTERN.test(value);
     if (isCompleteNumber) {
       const parsed = Number(value);
       if (Number.isFinite(parsed)) {
         clearNumberDraft(fieldId);
+        setNumberErrors((errors) =>
+          Object.fromEntries(
+            Object.entries(errors).filter(([key]) => key !== fieldId),
+          ),
+        );
         updateField(fieldId, { defaultValue: parsed } as Partial<Field>);
         return;
       }
     }
 
-    clearNumberDraft(fieldId);
+    setNumberErrors((errors) => ({
+      ...errors,
+      [fieldId]: 'Enter a valid finite number.',
+    }));
   }
 
   function commitJsonDraft(fieldId: string) {
@@ -292,6 +394,14 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
       return;
     }
 
+    if (!hasFiniteJsonNumbers(parsedValue)) {
+      setJsonErrors((errors) => ({
+        ...errors,
+        [fieldId]: 'JSON numbers must be finite.',
+      }));
+      return;
+    }
+
     clearJsonDraft(fieldId);
     updateField(fieldId, { defaultValue: parsedValue } as Partial<Field>);
   }
@@ -305,7 +415,11 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
       return;
     }
 
-    const result = fieldSchema.safeParse({ ...field, defaultValue: value });
+    const result = fieldSchema.safeParse({
+      ...field,
+      name: 'DefaultValue',
+      defaultValue: value,
+    });
     if (!result.success) {
       setDateErrors((errors) => ({
         ...errors,
@@ -417,12 +531,10 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
           <input
             className="nodrag"
             aria-label="Model name"
-            value={data.model.name}
+            value={modelNameDraft ?? data.model.name}
             onFocus={() => store.undoManager.stopCapturing()}
             onBlur={() => store.undoManager.stopCapturing()}
-            onChange={(event) =>
-              store.updateModel(id, { name: event.target.value })
-            }
+            onChange={(event) => updateModelName(event.target.value)}
             style={{
               width: '100%',
               border: 0,
@@ -430,6 +542,11 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
               fontWeight: 700,
             }}
           />
+          {modelNameError && (
+            <span role="alert" style={{ color: '#b91c1c', fontSize: '12px' }}>
+              {modelNameError}
+            </span>
+          )}
           <label
             style={{
               display: 'flex',
@@ -513,6 +630,12 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                       aria-label="Field type"
                       value={pendingEnumFields[field.id] ? 'enum' : field.type}
                       onChange={(event) => {
+                        if (event.target.value === field.type) {
+                          if (pendingEnumFields[field.id]) {
+                            clearEnumDraft(field.id);
+                          }
+                          return;
+                        }
                         if (event.target.value === 'enum') {
                           setEnumDrafts((drafts) => ({
                             ...drafts,
@@ -673,6 +796,11 @@ export function ModelBlock({ data, id }: NodeProps<ModelNode>) {
                     {field.type === 'json' && jsonErrors[field.id] && (
                       <span role="alert" style={{ color: '#b91c1c' }}>
                         Invalid JSON: {jsonErrors[field.id]}
+                      </span>
+                    )}
+                    {field.type === 'number' && numberErrors[field.id] && (
+                      <span role="alert" style={{ color: '#b91c1c' }}>
+                        {numberErrors[field.id]}
                       </span>
                     )}
                     {field.type === 'date' && dateErrors[field.id] && (

@@ -212,7 +212,14 @@ function CanvasContent() {
   }
 
   function addModelNode(position: XYPosition) {
-    store.addModel(createModelNode(position), position);
+    store.addModel(
+      createModelNode(
+        position,
+        'NewModel',
+        project.models.map((model) => model.name),
+      ),
+      position,
+    );
   }
 
   function handleCreateBlock(type: 'model') {
@@ -221,7 +228,14 @@ function CanvasContent() {
     }
 
     const position = nextModelPosition(nodes);
-    store.addModel(createModelNode(position), position);
+    store.addModel(
+      createModelNode(
+        position,
+        'NewModel',
+        project.models.map((model) => model.name),
+      ),
+      position,
+    );
   }
 
   function handleArrangeModels() {
