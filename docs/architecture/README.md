@@ -104,3 +104,8 @@ flowchart LR
 ## Decisions
 
 Structural decisions and their reasons are recorded in [`docs/adr`](../adr).
+
+## Performance
+
+The measured performance axis, indicators and initial targets are described in
+[`docs/performance/axis.md`](../performance/axis.md).
