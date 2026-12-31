@@ -13,6 +13,7 @@ export const projectLimits = {
   identifierLength: 63,
   projectNameLength: 100,
   defaultValueLength: 1000,
+  patternLength: 256,
   models: 200,
   fieldsPerModel: 200,
   enumValues: 100,
@@ -57,25 +58,43 @@ const fieldBase = {
   unique: z.boolean(),
 };
 
+function isValidPattern(pattern: string): boolean {
+  try {
+    new RegExp(pattern, 'u');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function matchesPattern(value: string, pattern: string): boolean {
+  try {
+    return new RegExp(pattern, 'u').test(value);
+  } catch {
+    return false;
+  }
+}
+
 const stringValidationSchema = z
   .strictObject({
     minLength: z.number().int().min(0).optional(),
     maxLength: z.number().int().min(0).optional(),
     pattern: z
       .string()
-      .refine(
-        (pattern) => {
-          try {
-            new RegExp(pattern);
-            return true;
-          } catch {
-            return false;
-          }
-        },
-        { message: 'pattern must be a valid regular expression' },
-      )
+      .min(1)
+      .max(projectLimits.patternLength)
+      .refine(isValidPattern, {
+        message: 'pattern must be a valid regular expression',
+      })
       .optional(),
   })
+  .refine(
+    ({ minLength, maxLength, pattern }) =>
+      minLength !== undefined ||
+      maxLength !== undefined ||
+      pattern !== undefined,
+    { message: 'validation must include at least one rule' },
+  )
   .refine(
     ({ minLength, maxLength }) =>
       minLength === undefined ||
@@ -92,6 +111,9 @@ const numberValidationSchema = z
     min: z.number().optional(),
     max: z.number().optional(),
   })
+  .refine(({ min, max }) => min !== undefined || max !== undefined, {
+    message: 'validation must include at least one rule',
+  })
   .refine(
     ({ min, max }) => min === undefined || max === undefined || min <= max,
     {
@@ -107,21 +129,51 @@ const numberValidationSchema = z
  * The shape depends on `type`: `defaultValue` must match the field type, and
  * only `enum` fields have `enumValues`. String and number fields may also have
  * type-specific validation rules. A `date` default is either `now` (the
- * creation date) or an ISO 8601 date-time. Unknown properties are rejected.
+ * creation date) or an ISO 8601 date-time. String validation patterns use
+ * Unicode regular-expression mode (`u`). Unknown properties are rejected.
  */
 export const fieldSchema = z.discriminatedUnion('type', [
-  z.strictObject({
-    ...fieldBase,
-    type: z.literal('string'),
-    defaultValue: z.string().max(projectLimits.defaultValueLength).optional(),
-    validation: stringValidationSchema.optional(),
-  }),
-  z.strictObject({
-    ...fieldBase,
-    type: z.literal('number'),
-    defaultValue: z.number().optional(),
-    validation: numberValidationSchema.optional(),
-  }),
+  z
+    .strictObject({
+      ...fieldBase,
+      type: z.literal('string'),
+      defaultValue: z.string().max(projectLimits.defaultValueLength).optional(),
+      validation: stringValidationSchema.optional(),
+    })
+    .refine(
+      (field) => {
+        if (field.defaultValue === undefined || !field.validation) return true;
+        const { minLength, maxLength, pattern } = field.validation;
+        return (
+          (minLength === undefined || field.defaultValue.length >= minLength) &&
+          (maxLength === undefined || field.defaultValue.length <= maxLength) &&
+          (pattern === undefined || matchesPattern(field.defaultValue, pattern))
+        );
+      },
+      {
+        message: 'defaultValue must satisfy the string validation rules',
+        path: ['defaultValue'],
+      },
+    ),
+  z
+    .strictObject({
+      ...fieldBase,
+      type: z.literal('number'),
+      defaultValue: z.number().optional(),
+      validation: numberValidationSchema.optional(),
+    })
+    .refine(
+      (field) =>
+        field.defaultValue === undefined ||
+        ((field.validation?.min === undefined ||
+          field.defaultValue >= field.validation.min) &&
+          (field.validation?.max === undefined ||
+            field.defaultValue <= field.validation.max)),
+      {
+        message: 'defaultValue must satisfy the number validation rules',
+        path: ['defaultValue'],
+      },
+    ),
   z.strictObject({
     ...fieldBase,
     type: z.literal('boolean'),
