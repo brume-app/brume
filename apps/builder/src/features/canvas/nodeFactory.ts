@@ -13,6 +13,35 @@ export function deriveModelNodes(project: Project): ModelNode[] {
   }));
 }
 
+/** Combines project-derived nodes with selection, measurement, and drag state. */
+export function deriveCanvasNodes(
+  projectNodes: readonly ModelNode[],
+  localPositions: ReadonlyMap<string, XYPosition>,
+  selectedNodeIds: ReadonlySet<string>,
+  measurements: ReadonlyMap<string, NonNullable<ModelNode['measured']>>,
+): ModelNode[] {
+  return projectNodes.map((node) => {
+    const measured = measurements.get(node.id);
+    return {
+      ...node,
+      position: localPositions.get(node.id) ?? node.position,
+      selected: selectedNodeIds.has(node.id),
+      ...(measured ? { measured } : {}),
+    };
+  });
+}
+
+/** Drops drag state for models no longer present in the project snapshot. */
+export function prunePointerDraggingNodeIds(
+  pointerDraggingNodeIds: Set<string>,
+  projectNodes: readonly ModelNode[],
+): void {
+  const modelIds = new Set(projectNodes.map((node) => node.id));
+  for (const id of pointerDraggingNodeIds) {
+    if (!modelIds.has(id)) pointerDraggingNodeIds.delete(id);
+  }
+}
+
 /** Creates a model in the project document at a canvas position. */
 export function createModelNode(
   _position: XYPosition,

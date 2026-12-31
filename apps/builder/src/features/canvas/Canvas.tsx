@@ -6,7 +6,6 @@ import {
   ReactFlow,
   ReactFlowProvider,
   useEdgesState,
-  useNodesState,
   useReactFlow,
   type NodeChangeset,
   type EdgeChangeset,
@@ -25,8 +24,10 @@ import { BLOCK_DRAG_TYPE, BlockPalette } from './BlockPalette';
 import {
   arrangeModelNodes,
   createModelNode,
+  deriveCanvasNodes,
   deriveModelNodes,
   nextModelPosition,
+  prunePointerDraggingNodeIds,
 } from './nodeFactory';
 import {
   createRelationEdge,
@@ -86,8 +87,45 @@ function CanvasContent() {
         })),
     [project],
   );
-  const [nodes, setNodes] = useNodesState<ModelNode>(projectNodes);
   const [edges, setEdges] = useEdgesState<RelationEdgeModel>(projectEdges);
+  const [localNodePositions, setLocalNodePositions] = useState(
+    () => new Map<string, XYPosition>(),
+  );
+  const [selectedNodeIds, setSelectedNodeIds] = useState(
+    () => new Set<string>(),
+  );
+  const [nodeMeasurements, setNodeMeasurements] = useState(
+    () => new Map<string, NonNullable<ModelNode['measured']>>(),
+  );
+  const [modelValidationIssues, setModelValidationIssues] = useState(
+    () => new Map<string, string[]>(),
+  );
+  const nodes = useMemo(
+    () =>
+      deriveCanvasNodes(
+        projectNodes,
+        localNodePositions,
+        selectedNodeIds,
+        nodeMeasurements,
+      ).map((node) => {
+        const validationIssues = modelValidationIssues.get(node.id) ?? [];
+        if (sameMessages(node.data.validationIssues, validationIssues)) {
+          return node;
+        }
+
+        const data = { ...node.data };
+        if (validationIssues.length === 0) delete data.validationIssues;
+        else data.validationIssues = validationIssues;
+        return { ...node, data };
+      }),
+    [
+      projectNodes,
+      localNodePositions,
+      selectedNodeIds,
+      nodeMeasurements,
+      modelValidationIssues,
+    ],
+  );
   const [modelSearch, setModelSearch] = useState('');
   const pointerDraggingNodeIds = useRef(new Set<string>());
   const deletingModelIds = useRef(new Set<string>());
@@ -107,16 +145,40 @@ function CanvasContent() {
   };
 
   useEffect(() => {
-    setNodes((currentNodes) => {
-      const currentById = new Map(currentNodes.map((node) => [node.id, node]));
-      return projectNodes.map((node) => {
-        const current = currentById.get(node.id);
-        return current
-          ? { ...current, ...node, selected: current.selected }
-          : node;
-      });
+    const projectNodeById = new Map(
+      projectNodes.map((node) => [node.id, node]),
+    );
+    prunePointerDraggingNodeIds(pointerDraggingNodeIds.current, projectNodes);
+
+    setLocalNodePositions((current) => {
+      let next: Map<string, XYPosition> | undefined;
+      for (const [id, position] of current) {
+        const projectNode = projectNodeById.get(id);
+        if (
+          !projectNode ||
+          (!pointerDraggingNodeIds.current.has(id) &&
+            projectNode.position.x === position.x &&
+            projectNode.position.y === position.y)
+        ) {
+          next ??= new Map(current);
+          next.delete(id);
+        }
+      }
+      return next ?? current;
     });
-  }, [projectNodes, setNodes]);
+    setSelectedNodeIds((current) => {
+      const next = new Set(
+        [...current].filter((id) => projectNodeById.has(id)),
+      );
+      return next.size === current.size ? current : next;
+    });
+    setNodeMeasurements((current) => {
+      const next = new Map(
+        [...current].filter(([id]) => projectNodeById.has(id)),
+      );
+      return next.size === current.size ? current : next;
+    });
+  }, [projectNodes]);
 
   useEffect(() => {
     setEdges((currentEdges) => {
@@ -156,22 +218,7 @@ function CanvasContent() {
       })),
     );
 
-    setNodes((currentNodes) =>
-      currentNodes.map((node) => {
-        const validationIssues = targets.modelIssues.get(node.id) ?? [];
-        if (sameMessages(node.data.validationIssues, validationIssues)) {
-          return node;
-        }
-
-        const data = { ...node.data };
-        if (validationIssues.length === 0) {
-          delete data.validationIssues;
-        } else {
-          data.validationIssues = validationIssues;
-        }
-        return { ...node, data };
-      }),
-    );
+    setModelValidationIssues(targets.modelIssues);
 
     setEdges((currentEdges) =>
       currentEdges.map((edge) => {
@@ -189,7 +236,7 @@ function CanvasContent() {
         return { ...edge, data };
       }),
     );
-  }, [project, setNodes, setEdges]);
+  }, [project, setEdges]);
 
   function handleConnect(connection: Connection) {
     const newEdge = createRelationEdge(connection, edges);
@@ -251,22 +298,56 @@ function CanvasContent() {
 
   function handleNodesChange(changes: NodeChangeset<ModelNode>) {
     const nodeChanges = changes.toArray();
-    setNodes((currentNodes) => changes.applyTo(currentNodes));
     for (const change of nodeChanges) {
       if (change.type === 'remove') {
         pointerDraggingNodeIds.current.delete(change.id);
+        pointerDraggingNodeIds.current.delete(change.id);
+        setSelectedNodeIds((current) => {
+          const next = new Set(current);
+          next.delete(change.id);
+          return next;
+        });
+        setLocalNodePositions((current) => {
+          const next = new Map(current);
+          next.delete(change.id);
+          return next;
+        });
+        setNodeMeasurements((current) => {
+          const next = new Map(current);
+          next.delete(change.id);
+          return next;
+        });
         store.deleteModel(change.id);
         deletingModelIds.current.delete(change.id);
+      } else if (change.type === 'select') {
+        setSelectedNodeIds((current) => {
+          const next = new Set(current);
+          if (change.selected) next.add(change.id);
+          else next.delete(change.id);
+          return next;
+        });
       } else if (change.type === 'position') {
         if (change.dragging === true) {
           pointerDraggingNodeIds.current.add(change.id);
-        } else if (
-          change.dragging === false &&
-          change.position &&
-          !pointerDraggingNodeIds.current.has(change.id)
-        ) {
-          store.updateLayouts({ [change.id]: change.position }, false);
         }
+        const position = change.position;
+        if (position && pointerDraggingNodeIds.current.has(change.id)) {
+          setLocalNodePositions((current) => {
+            const next = new Map(current);
+            next.set(change.id, position);
+            return next;
+          });
+        } else if (position) {
+          store.updateLayouts({ [change.id]: position }, false);
+        }
+      } else if (change.type === 'dimensions') {
+        const dimensions = change.dimensions;
+        if (!dimensions) continue;
+        setNodeMeasurements((current) => {
+          const next = new Map(current);
+          next.set(change.id, dimensions);
+          return next;
+        });
       }
     }
   }
