@@ -71,6 +71,10 @@ describe('projectSchema', () => {
     expect(projectSchema.safeParse(blogProject).success).toBe(true);
   });
 
+  it('accepts version 1 projects without field validation rules', () => {
+    expect(projectSchema.safeParse(blogProject).success).toBe(true);
+  });
+
   const sizeCases: [string, number, (size: number) => object][] = [
     [
       'name length',
@@ -213,11 +217,27 @@ describe('fieldSchema', () => {
       },
     ],
     [
+      'string validation rules on a boolean field',
+      {
+        ...baseField,
+        type: 'boolean',
+        validation: { minLength: 2 },
+      },
+    ],
+    [
       'validation rules on a date field',
       {
         ...baseField,
         type: 'date',
         validation: { min: 2 },
+      },
+    ],
+    [
+      'string validation rules on a date field',
+      {
+        ...baseField,
+        type: 'date',
+        validation: { minLength: 2 },
       },
     ],
     [
@@ -229,6 +249,14 @@ describe('fieldSchema', () => {
       },
     ],
     [
+      'string validation rules on a JSON field',
+      {
+        ...baseField,
+        type: 'json',
+        validation: { minLength: 2 },
+      },
+    ],
+    [
       'validation rules on an enum field',
       {
         ...baseField,
@@ -236,6 +264,27 @@ describe('fieldSchema', () => {
         enumValues: ['ACTIVE'],
         validation: { min: 2 },
       },
+    ],
+    [
+      'string validation rules on an enum field',
+      {
+        ...baseField,
+        type: 'enum',
+        enumValues: ['ACTIVE'],
+        validation: { minLength: 2 },
+      },
+    ],
+    [
+      'an empty string validation object',
+      { ...baseField, type: 'string', validation: {} },
+    ],
+    [
+      'an empty number validation object',
+      { ...baseField, type: 'number', validation: {} },
+    ],
+    [
+      'an empty regular expression pattern',
+      { ...baseField, type: 'string', validation: { pattern: '' } },
     ],
     [
       'an invalid regular expression',
@@ -254,11 +303,27 @@ describe('fieldSchema', () => {
       },
     ],
     [
+      'a negative minimum string length',
+      {
+        ...baseField,
+        type: 'string',
+        validation: { minLength: -1 },
+      },
+    ],
+    [
       'a negative maximum string length',
       {
         ...baseField,
         type: 'string',
         validation: { maxLength: -1 },
+      },
+    ],
+    [
+      'a fractional maximum string length',
+      {
+        ...baseField,
+        type: 'string',
+        validation: { maxLength: 1.5 },
       },
     ],
     [
@@ -275,6 +340,33 @@ describe('fieldSchema', () => {
         ...baseField,
         type: 'number',
         validation: { min: 5, max: 4 },
+      },
+    ],
+    [
+      'a string default shorter than its minimum length',
+      {
+        ...baseField,
+        type: 'string',
+        defaultValue: 'ab',
+        validation: { minLength: 5 },
+      },
+    ],
+    [
+      'a string default that does not match its pattern',
+      {
+        ...baseField,
+        type: 'string',
+        defaultValue: '123',
+        validation: { pattern: '^\\p{L}+$' },
+      },
+    ],
+    [
+      'a number default above its maximum',
+      {
+        ...baseField,
+        type: 'number',
+        defaultValue: 50,
+        validation: { max: 10 },
       },
     ],
   ])('rejects %s', (_case, field) => {
@@ -303,6 +395,24 @@ describe('fieldSchema', () => {
       },
     ],
     [
+      'a default matching Unicode property rules',
+      {
+        ...baseField,
+        type: 'string',
+        defaultValue: 'é',
+        validation: { pattern: '^\\p{L}+$' },
+      },
+    ],
+    [
+      'a string default satisfying its rules',
+      {
+        ...baseField,
+        type: 'string',
+        defaultValue: 'hello',
+        validation: { minLength: 2, maxLength: 10 },
+      },
+    ],
+    [
       'number validation rules',
       {
         ...baseField,
@@ -310,12 +420,17 @@ describe('fieldSchema', () => {
         validation: { min: -1, max: 10.5 },
       },
     ],
+    [
+      'a number default satisfying its rules',
+      {
+        ...baseField,
+        type: 'number',
+        defaultValue: 5,
+        validation: { min: 0, max: 10 },
+      },
+    ],
   ])('accepts %s', (_case, field) => {
     expect(fieldSchema.safeParse(field).success).toBe(true);
-  });
-
-  it('accepts version 1 projects without field validation rules', () => {
-    expect(projectSchema.safeParse(blogProject).success).toBe(true);
   });
 
   const sizeCases: [string, number, (size: number) => object][] = [
@@ -331,6 +446,15 @@ describe('fieldSchema', () => {
         ...baseField,
         type: 'string',
         defaultValue: 'a'.repeat(size),
+      }),
+    ],
+    [
+      'pattern length',
+      projectLimits.patternLength,
+      (size) => ({
+        ...baseField,
+        type: 'string',
+        validation: { pattern: 'a'.repeat(size) },
       }),
     ],
     [
