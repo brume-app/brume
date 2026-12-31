@@ -4,8 +4,10 @@ import { describe, expect, it } from 'vitest';
 import {
   arrangeModelNodes,
   createModelNode,
+  deriveCanvasNodes,
   deriveModelNodes,
   nextModelPosition,
+  prunePointerDraggingNodeIds,
 } from './nodeFactory';
 import { ProjectStore } from './projectStore';
 
@@ -58,5 +60,48 @@ describe('deriveModelNodes', () => {
 
     expect(arranged[3].position).toEqual({ x: 80, y: 588 });
     expect(nextModelPosition(nodes)).toEqual({ x: 440, y: 588 });
+  });
+});
+
+describe('deriveCanvasNodes', () => {
+  it('keeps a dragged position while adopting a newer project snapshot', () => {
+    const store = new ProjectStore({
+      version: 1,
+      name: 'Canvas',
+      models: [{ id: 'model-1', name: 'Original', fields: [] }],
+      relations: [],
+      layout: { 'model-1': { x: 80, y: 80 } },
+    });
+    store.updateModel('model-1', { name: 'Renamed' });
+    const projectNodes = deriveModelNodes(store.getSnapshot());
+    const nodes = deriveCanvasNodes(
+      projectNodes,
+      new Map([['model-1', { x: 300, y: 240 }]]),
+      new Set(['model-1']),
+      new Map(),
+    );
+
+    expect(nodes[0].position).toEqual({ x: 300, y: 240 });
+    expect(nodes[0].data.model.name).toBe('Renamed');
+    expect(nodes[0].selected).toBe(true);
+  });
+});
+
+describe('prunePointerDraggingNodeIds', () => {
+  it('forgets removed models so a later redo does not restore stale drag state', () => {
+    const pointerDraggingNodeIds = new Set(['model-1']);
+
+    prunePointerDraggingNodeIds(pointerDraggingNodeIds, []);
+    expect(pointerDraggingNodeIds.has('model-1')).toBe(false);
+
+    const restoredNode = deriveModelNodes({
+      version: 1,
+      name: 'Canvas',
+      models: [{ id: 'model-1', name: 'Restored', fields: [] }],
+      relations: [],
+      layout: {},
+    });
+    prunePointerDraggingNodeIds(pointerDraggingNodeIds, restoredNode);
+    expect(pointerDraggingNodeIds.has('model-1')).toBe(false);
   });
 });
