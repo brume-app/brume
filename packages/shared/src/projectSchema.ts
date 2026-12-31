@@ -169,6 +169,8 @@ export type Field = z.infer<typeof fieldSchema>;
  * @remarks
  * `fields` only lists the fields the user defined. The generator adds the
  * primary key `id` and the foreign keys deduced from `relations`.
+ * `softDelete` indicates whether the model uses soft delete; when omitted,
+ * the model does not use soft delete.
  */
 export const modelSchema = z.strictObject({
   id: idSchema,
